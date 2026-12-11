@@ -1,0 +1,82 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"github.com/rs/zerolog/log"
+
+	"github.com/magma-apps/magma-apps-be/internal/infra/database"
+	"github.com/magma-apps/magma-apps-be/internal/infra/env"
+	"github.com/magma-apps/magma-apps-be/internal/infra/redis"
+	"github.com/magma-apps/magma-apps-be/internal/queue"
+	"github.com/magma-apps/magma-apps-be/internal/scheduler"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx); err != nil {
+		log.Error().Err(err).Msg("[Worker] Process stopped")
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context) error {
+	cfg := env.AppEnv
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	db, err := database.NewWorkerPgsqlConn(startup, cfg)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	clients := redis.NewClients(cfg)
+	defer clients.Close()
+	if err := clients.Queue.Ping(startup).Err(); err != nil {
+		return err
+	}
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(prometheus.NewGoCollector())
+	worker, err := queue.NewWorker(clients.Queue, cfg.WorkerConcurrency, scheduler.NewJobs(db, clients.Cache), registry)
+	if err != nil {
+		return err
+	}
+	listener, err := net.Listen("tcp", cfg.WorkerMetricsAddr)
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+	if err := worker.Start(); err != nil {
+		return err
+	}
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
+	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	serveErrors := make(chan error, 1)
+	go func() { serveErrors <- server.Serve(listener) }()
+	log.Info().Str("metrics_address", listener.Addr().String()).Msg("[Worker] Consumer and scheduler started")
+	var serveErr error
+	select {
+	case <-ctx.Done():
+	case serveErr = <-serveErrors:
+		if errors.Is(serveErr, http.ErrServerClosed) {
+			serveErr = nil
+		}
+	}
+	worker.Shutdown()
+	shutdown, cancelShutdown := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancelShutdown()
+	return errors.Join(serveErr, server.Shutdown(shutdown))
+}
