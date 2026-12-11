@@ -1,0 +1,90 @@
+x-app-environment: &app-environment
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_USER: ${DB_USER:-cuak}
+  DB_PASS: ${DB_PASS:-cuak-dev}
+  DB_NAME: ${DB_NAME:-cuak}
+  REDIS_ADDR: redis:6379
+
+x-app-env-file: &app-env-file ./config/.env
+
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_USER: ${DB_USER:-cuak}
+      POSTGRES_PASSWORD: ${DB_PASS:-cuak-dev}
+      POSTGRES_DB: ${DB_NAME:-cuak}
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  migrate:
+    image: cuak-app:local
+    build: .
+    command: ["/app/migrate", "up"]
+    env_file: *app-env-file
+    environment: *app-environment
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    image: cuak-app:local
+    pull_policy: never
+    env_file: *app-env-file
+    environment: *app-environment
+    ports:
+      - "127.0.0.1:${CUAK_HTTP_PORT:-8080}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    env_file: *app-env-file
+    environment: *app-environment
+    expose: ["9091"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  seed:
+    profiles: ["demo"]
+    image: cuak-app:local
+    pull_policy: never
+    command: ["/app/migrate", "seed-demo"]
+    env_file: *app-env-file
+    environment:
+      <<: *app-environment
+      DEMO_MODE: "true"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  redisdata:
