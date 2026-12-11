@@ -1,0 +1,9 @@
+.git
+.idea
+.env
+config/.env*
+bin
+*.exe
+*.zip
+docs
+references
