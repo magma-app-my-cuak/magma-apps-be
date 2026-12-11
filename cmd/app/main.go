@@ -38,8 +38,11 @@ func run(ctx context.Context) error {
 	}
 	defer db.Close()
 
-	app := server.NewHTTPServer(db)
-	return app.Listen(cfg.HTTPAddr, fiber.ListenConfig{
+	httpServer := server.NewHTTPServer(cfg.OperatorWebOrigin)
+	httpServer.MountMiddlewares()
+	httpServer.MountOperationalRoutes(db)
+	httpServer.MountRoutes(db, cfg)
+	return httpServer.GetApp().Listen(cfg.HTTPAddr, fiber.ListenConfig{
 		GracefulContext: ctx, ShutdownTimeout: 15 * time.Second, DisableStartupMessage: true,
 		ListenerAddrFunc: func(addr net.Addr) { log.Info().Str("address", addr.String()).Msg("[API] Listening") },
 	})
