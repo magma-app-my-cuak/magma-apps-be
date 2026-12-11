@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: Find My CUAK Backend
-  version: 0.1.0
-  description: Kontrak operasional yang tersedia di Sprint 1.
+  version: 0.2.0
+  description: Kontrak operasional dan API produk sampai Sprint 2.
 paths:
   /healthz:
     get:
@@ -52,18 +52,966 @@ paths:
             text/plain:
               schema:
                 type: string
+  /api/v1/auth/login:
+    post:
+      operationId: loginMobile
+      summary: Tukar Firebase ID token atau token demo dengan JWT CUAK
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MobileLoginRequest'
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/MobileSession'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '429':
+          description: Terlalu banyak percobaan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '503':
+          description: Provider autentikasi belum tersedia
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/operator/auth/login:
+    post:
+      operationId: loginOperator
+      summary: Login operator dan pasang cookie sesi
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Origin web operator yang diizinkan.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OperatorLoginRequest'
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    type: object
+                    properties:
+                      expires_at:
+                        type: string
+                        format: date-time
+                    required:
+                    - expires_at
+                required:
+                - request_id
+                - payload
+          headers:
+            Set-Cookie:
+              description: Sesi opaque HttpOnly dan SameSite=Lax untuk /api/v1/operator.
+              schema:
+                type: string
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '429':
+          description: Terlalu banyak percobaan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/operator/auth/logout:
+    post:
+      operationId: logoutOperator
+      summary: Cabut sesi operator dan hapus cookie
+      parameters:
+      - name: Origin
+        in: header
+        required: true
+        schema:
+          type: string
+        description: Origin web operator yang diizinkan.
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        enum:
+                        - logged_out
+                    required:
+                    - status
+                required:
+                - request_id
+                - payload
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/operator/me:
+    get:
+      operationId: getOperator
+      summary: Identitas operator dan daftar wilayah yang ditugaskan
+      security:
+      - OperatorCookie: []
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/Operator'
+                required:
+                - request_id
+                - payload
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/operator/regions:
+    get:
+      operationId: listOperatorRegions
+      summary: Wilayah dan batas GeoJSON sesuai cakupan operator
+      security:
+      - OperatorCookie: []
+      parameters:
+      - name: region_id
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    type: object
+                    properties:
+                      regions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/OperatorRegion'
+                    required:
+                    - regions
+                required:
+                - request_id
+                - payload
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families:
+    get:
+      operationId: listFamilies
+      summary: Daftar keluarga pengguna mobile
+      security:
+      - MobileBearer: []
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    type: object
+                    properties:
+                      families:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Family'
+                    required:
+                    - families
+                required:
+                - request_id
+                - payload
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}/map:
+    get:
+      operationId: getFamilyMap
+      summary: Lokasi yang boleh dibagikan dan status keselamatan keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: context_id
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    type: object
+                    properties:
+                      family_id:
+                        type: string
+                        format: uuid
+                      members:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/FamilyMember'
+                    required:
+                    - family_id
+                    - members
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/locations:
+    post:
+      operationId: storeLocations
+      summary: Simpan ping GPS tunggal atau batch
+      security:
+      - MobileBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreLocationsRequest'
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/StoreLocationsResponse'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}/checkins:
+    post:
+      operationId: checkIn
+      summary: Simpan check-in aman
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckInRequest'
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/SafetyEvent'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '409':
+          description: Idempotency-Key telah dipakai dengan input berbeda
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}/sos:
+    post:
+      operationId: startSOS
+      summary: Aktifkan SOS keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SOSRequest'
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/SafetyEvent'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '409':
+          description: Idempotency-Key telah dipakai dengan input berbeda
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/sos/{id}/resolve:
+    post:
+      operationId: resolveSOS
+      summary: Koordinator keluarga menandai SOS selesai
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 128
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/SafetyEvent'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '404':
+          description: Resource tidak dapat diakses
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '409':
+          description: Idempotency-Key telah dipakai dengan input berbeda
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
 components:
   schemas:
     HealthResponse:
       type: object
-      required: [request_id, payload]
+      required:
+      - request_id
+      - payload
       properties:
         request_id:
           type: string
         payload:
           type: object
-          required: [status]
+          required:
+          - status
           properties:
             status:
               type: string
-              enum: [ok, ready, unavailable]
+              enum:
+              - ok
+              - ready
+              - unavailable
+    APIError:
+      type: object
+      properties:
+        request_id:
+          type: string
+        payload:
+          type: object
+          properties:
+            error:
+              type: object
+              properties:
+                code:
+                  type: integer
+                message:
+                  type: string
+              required:
+              - code
+              - message
+          required:
+          - error
+      required:
+      - request_id
+      - payload
+    MobileLoginRequest:
+      oneOf:
+      - type: object
+        properties:
+          id_token:
+            type: string
+            maxLength: 8192
+        required:
+        - id_token
+        additionalProperties: false
+      - type: object
+        properties:
+          demo_token:
+            type: string
+            maxLength: 1024
+        required:
+        - demo_token
+        additionalProperties: false
+    MobileSession:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        expires_at:
+          type: string
+          format: date-time
+      required:
+      - access_token
+      - token_type
+      - expires_at
+    OperatorLoginRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          maxLength: 128
+        password:
+          type: string
+          format: password
+          maxLength: 72
+      required:
+      - username
+      - password
+    Operator:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        region_ids:
+          type: array
+          items:
+            type: string
+      required:
+      - id
+      - username
+      - region_ids
+    OperatorRegion:
+      type: object
+      properties:
+        id:
+          type: string
+        parent_id:
+          type: string
+          nullable: true
+        name:
+          type: string
+        level:
+          type: string
+          enum:
+          - city
+          - district
+        source:
+          type: string
+        boundary_version:
+          type: string
+        data_mode:
+          type: string
+          enum:
+          - live
+          - simulation
+        boundary:
+          type: object
+          properties:
+            type:
+              type: string
+              enum:
+              - MultiPolygon
+            coordinates:
+              type: array
+              items:
+                type: array
+                items:
+                  type: array
+                  items:
+                    type: array
+                    items:
+                      type: number
+          required:
+          - type
+          - coordinates
+      required:
+      - id
+      - parent_id
+      - name
+      - level
+      - source
+      - boundary_version
+      - data_mode
+      - boundary
+    LocationSample:
+      type: object
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        client_event_id:
+          type: string
+          format: uuid
+        accuracy_m:
+          type: number
+          minimum: 0
+        battery_pct:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+        recorded_at:
+          type: string
+          format: date-time
+      required:
+      - lat
+      - lng
+      - client_event_id
+      - accuracy_m
+      - recorded_at
+    StoreLocationsRequest:
+      oneOf:
+      - $ref: '#/components/schemas/LocationSample'
+      - type: object
+        properties:
+          locations:
+            type: array
+            items:
+              $ref: '#/components/schemas/LocationSample'
+            minItems: 1
+            maxItems: 100
+        required:
+        - locations
+    StoreLocationsResponse:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              client_event_id:
+                type: string
+                format: uuid
+              status:
+                type: string
+                enum:
+                - accepted
+                - duplicate
+                - rejected
+              reason:
+                type: string
+            required:
+            - client_event_id
+            - status
+        latest:
+          type: object
+          properties:
+            client_event_id:
+              type: string
+              format: uuid
+            recorded_at:
+              type: string
+              format: date-time
+          required:
+          - client_event_id
+          - recorded_at
+          nullable: true
+      required:
+      - results
+      - latest
+    Family:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+          - coordinator
+          - member
+      required:
+      - id
+      - name
+      - role
+    FamilyMember:
+      type: object
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        role:
+          type: string
+          enum:
+          - coordinator
+          - member
+        recorded_at:
+          type: string
+          format: date-time
+        check_in_at:
+          type: string
+          format: date-time
+        sos_active:
+          type: boolean
+        safety_status:
+          type: string
+          enum:
+          - safe
+          - sos
+          - unconfirmed
+        location_freshness:
+          type: string
+          enum:
+          - fresh
+          - stale
+          - unknown
+      required:
+      - user_id
+      - display_name
+      - role
+      - sos_active
+      - safety_status
+      - location_freshness
+    CheckInRequest:
+      type: object
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        message:
+          type: string
+          maxLength: 140
+        context_id:
+          type: string
+          maxLength: 128
+    SOSRequest:
+      type: object
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+    SafetyEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        family_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - family_id
+      - user_id
+      - created_at
+  securitySchemes:
+    MobileBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    OperatorCookie:
+      type: apiKey
+      in: cookie
+      name: cuak_operator
