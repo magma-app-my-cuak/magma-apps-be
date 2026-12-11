@@ -2,49 +2,64 @@ package server
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/adaptor"
-	"github.com/gofiber/fiber/v3/middleware/recover"
-	"github.com/gofiber/fiber/v3/middleware/requestid"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/magma-apps/magma-apps-be/internal/middlewares"
+	"github.com/magma-apps/magma-apps-be/pkg/helpers/http/response"
+	"github.com/magma-apps/magma-apps-be/pkg/helpers/http/session"
 )
 
 type Pinger interface {
 	PingContext(context.Context) error
 }
 
-func NewHTTPServer(db Pinger) *fiber.App {
+type httpServer struct {
+	app            *fiber.App
+	operatorOrigin string
+}
+
+func NewHTTPServer(operatorOrigin string) *httpServer {
 	app := fiber.New(fiber.Config{
 		ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second,
-		ErrorHandler: func(c fiber.Ctx, err error) error {
-			status := http.StatusInternalServerError
-			var httpErr *fiber.Error
-			if errors.As(err, &httpErr) {
-				status = httpErr.Code
-			}
-			return respond(c, status, fiber.Map{"error": fiber.Map{"code": status, "message": http.StatusText(status)}})
-		},
+		ErrorHandler: response.Error,
 	})
-	app.Use(requestid.New(), recover.New())
-	app.Get("/healthz", func(c fiber.Ctx) error {
-		return respond(c, http.StatusOK, fiber.Map{"status": "ok"})
+	return &httpServer{app: app, operatorOrigin: operatorOrigin}
+}
+
+func (s *httpServer) GetApp() *fiber.App {
+	return s.app
+}
+
+func (s *httpServer) MountMiddlewares() {
+	s.app.Use(middlewares.RequestID())
+	s.app.Use(middlewares.RecoverConfig())
+	s.app.Use(middlewares.RequestIDContext())
+	s.app.Use(middlewares.Timeout(30 * time.Second))
+	s.app.Use(middlewares.LoggerConfig())
+	s.app.Use(middlewares.Helmet())
+	s.app.Use(middlewares.Compress())
+	s.app.Use("/api/v1", middlewares.NoStore())
+	if s.operatorOrigin != "" {
+		s.app.Use(session.OperatorPath, middlewares.Cors(s.operatorOrigin))
+	}
+}
+
+func (s *httpServer) MountOperationalRoutes(db Pinger) {
+	s.app.Get("/healthz", func(c fiber.Ctx) error {
+		return response.SendResponse(c, http.StatusOK, fiber.Map{"status": "ok"})
 	})
-	app.Get("/readyz", func(c fiber.Ctx) error {
+	s.app.Get("/readyz", func(c fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
 		defer cancel()
 		if err := db.PingContext(ctx); err != nil {
-			return respond(c, http.StatusServiceUnavailable, fiber.Map{"status": "unavailable"})
+			return response.SendResponse(c, http.StatusServiceUnavailable, fiber.Map{"status": "unavailable"})
 		}
-		return respond(c, http.StatusOK, fiber.Map{"status": "ready"})
+		return response.SendResponse(c, http.StatusOK, fiber.Map{"status": "ready"})
 	})
-	app.Get("/metrics", adaptor.HTTPHandler(promhttp.Handler()))
-	return app
-}
-
-func respond(c fiber.Ctx, status int, payload fiber.Map) error {
-	return c.Status(status).JSON(fiber.Map{"request_id": requestid.FromContext(c), "payload": payload})
+	s.app.Get("/metrics", adaptor.HTTPHandler(promhttp.Handler()))
 }
