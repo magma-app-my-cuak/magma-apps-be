@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -33,6 +35,13 @@ type Env struct {
 	WorkerMetricsAddr             string        `mapstructure:"WORKER_METRICS_ADDR"`
 	WorkerConcurrency             int           `mapstructure:"WORKER_CONCURRENCY"`
 	DemoMode                      bool          `mapstructure:"DEMO_MODE"`
+	FirebaseProjectID             string        `mapstructure:"FIREBASE_PROJECT_ID"`
+	MobileJWTSecret               string        `mapstructure:"MOBILE_JWT_SECRET"`
+	DemoMobileToken               string        `mapstructure:"DEMO_MOBILE_TOKEN"`
+	OperatorWebOrigin             string        `mapstructure:"OPERATOR_WEB_ORIGIN"`
+	OperatorUsername              string        `mapstructure:"OPERATOR_USERNAME"`
+	OperatorPassword              string        `mapstructure:"OPERATOR_PASSWORD"`
+	OperatorRegionID              string        `mapstructure:"OPERATOR_REGION_ID"`
 }
 
 var AppEnv = getEnv()
@@ -65,6 +74,8 @@ func load(path string) (*Env, error) {
 		"WORKER_DB_MAX_CONNECTION", "WORKER_DB_MAX_IDLE_CONNECTION", "WORKER_DB_MAX_IDLE_TIME_CONNECTION",
 		"REDIS_ADDR", "REDIS_PASSWORD", "REDIS_DB", "QUEUE_DB",
 		"HTTP_ADDR", "WORKER_METRICS_ADDR", "WORKER_CONCURRENCY", "DEMO_MODE",
+		"FIREBASE_PROJECT_ID", "MOBILE_JWT_SECRET", "DEMO_MOBILE_TOKEN", "OPERATOR_WEB_ORIGIN",
+		"OPERATOR_USERNAME", "OPERATOR_PASSWORD", "OPERATOR_REGION_ID",
 	} {
 		if err := v.BindEnv(key); err != nil {
 			return nil, fmt.Errorf("bind %s: %w", key, err)
@@ -113,6 +124,13 @@ func (cfg *Env) setDefaults() {
 }
 
 func (cfg *Env) Validate() error {
+	if cfg.OperatorWebOrigin != "" {
+		origin, err := url.Parse(cfg.OperatorWebOrigin)
+		if err != nil || (origin.Scheme != "http" && origin.Scheme != "https") || origin.Hostname() == "" || strings.Contains(origin.Host, "*") ||
+			origin.User != nil || (origin.Path != "" && origin.Path != "/") || origin.RawQuery != "" || origin.ForceQuery || origin.Fragment != "" {
+			return errors.New("OPERATOR_WEB_ORIGIN must be one HTTP or HTTPS origin without a path")
+		}
+	}
 	if cfg.DBUser == "" || cfg.DBName == "" {
 		return errors.New("DB_USER and DB_NAME are required")
 	}
