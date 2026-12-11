@@ -14,6 +14,8 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/rs/zerolog/log"
 
+	locationRepo "github.com/magma-apps/magma-apps-be/internal/app/location/repository"
+	locationSvc "github.com/magma-apps/magma-apps-be/internal/app/location/service"
 	"github.com/magma-apps/magma-apps-be/internal/infra/database"
 	"github.com/magma-apps/magma-apps-be/internal/infra/env"
 	"github.com/magma-apps/magma-apps-be/internal/infra/redis"
@@ -49,7 +51,8 @@ func run(ctx context.Context) error {
 	}
 	registry := prometheus.NewRegistry()
 	registry.MustRegister(prometheus.NewGoCollector())
-	worker, err := queue.NewWorker(clients.Queue, cfg.WorkerConcurrency, scheduler.NewJobs(db, clients.Cache), registry)
+	locationJobService := locationSvc.NewLocationJobService(locationRepo.NewLocationRepository(database.NewDBGetter(db)))
+	worker, err := queue.NewWorker(clients.Queue, cfg.WorkerConcurrency, scheduler.NewJobs(db, clients.Cache, locationJobService), registry)
 	if err != nil {
 		return err
 	}
