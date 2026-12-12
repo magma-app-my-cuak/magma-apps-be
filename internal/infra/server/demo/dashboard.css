@@ -1,0 +1,37 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #edf2ef; color: #142b25; font: 15px/1.5 system-ui, sans-serif; }
+header { display: flex; justify-content: space-between; align-items: center; background: #102e27; color: #f4fff6; padding: 22px max(24px, calc((100% - 1240px) / 2)); }
+header p { margin: 0; color: #a9cdbb; }
+h1 { margin: 0; font-size: 26px; letter-spacing: -.04em; white-space: nowrap; }
+h2 { font-size: 19px; margin: 0 0 12px; }
+main { max-width: 1288px; padding: 10px 24px 40px; margin: auto; }
+button, input, select { font: inherit; border: 1px solid #bacbc1; border-radius: 7px; padding: 6px 10px; background: #fff; color: #142b25; }
+button { cursor: pointer; background: #d8eee1; font-weight: 650; }
+button:hover { background: #bce6ce; }
+label { display: grid; gap: 4px; font-size: 13px; }
+form, .panel-heading { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+details { padding: 8px 0; }
+summary { cursor: pointer; }
+.radius { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.radius input { width: 110px; }
+#login, .panel, #kpi div { background: #fff; padding: 16px; border: 1px solid #d9e4dd; border-radius: 12px; }
+#login h2 { flex-basis: 100%; }
+#kpi { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 9px; margin: 16px 0; }
+#kpi strong { display: block; font-size: 27px; }
+.columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(255px, 1fr); gap: 12px; margin-bottom: 12px; }
+.panel-heading { justify-content: space-between; align-items: center; margin-bottom: 9px; }
+.panel-heading h2 { margin: 0; }
+canvas { width: 100%; display: block; border-radius: 8px; background: #e6f0e9; }
+.legend, .attribution { font-size: 12px; }
+ul { padding-left: 20px; }
+li { margin-bottom: 6px; }
+#detail { margin-top: 14px; }
+@media (max-width: 760px) { .columns { grid-template-columns: 1fr; } }
+
+
+.broadcast { margin-bottom: 12px; }
+.broadcast-message { flex: 1 1 240px; }
+.broadcast textarea { font: inherit; padding: 8px; border: 1px solid #bacbc1; border-radius: 7px; resize: vertical; }
+#broadcast-review, #broadcast-result { border-top: 1px solid #d9e4dd; padding-top: 8px; }
+#broadcast-review-message { white-space: pre-wrap; overflow-wrap: anywhere; }
