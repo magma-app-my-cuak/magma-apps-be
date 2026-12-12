@@ -10,7 +10,7 @@ import (
 	"github.com/magma-apps/magma-apps-be/internal/infra/server"
 )
 
-func TestSprintTwoRoutesAreVersionedAndProtected(t *testing.T) {
+func TestProductRoutesAreVersionedAndProtected(t *testing.T) {
 	httpServer := server.NewHTTPServer("http://localhost:3000")
 	httpServer.MountMiddlewares()
 	httpServer.MountRoutes(nil, &env.Env{AppEnv: "development"})
@@ -27,6 +27,16 @@ func TestSprintTwoRoutesAreVersionedAndProtected(t *testing.T) {
 		{http.MethodPost, "/api/v1/operator/auth/logout", http.StatusForbidden},
 		{http.MethodGet, "/api/v1/operator/me", http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/operator/regions", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/operator/dashboard", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/operator/map", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/operator/families", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/operator/families/id", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/operator/hazard-layers", http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/operator/broadcasts/preview", http.StatusUnauthorized},
+		{http.MethodPost, "/api/v1/operator/broadcasts", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/operator/broadcasts/id", http.StatusUnauthorized},
+		{http.MethodGet, "/api/v1/hazards/volcanoes", http.StatusUnauthorized},
+		{http.MethodGet, "/demo/command-center", http.StatusNotFound},
 		{http.MethodGet, "/api/v1/families", http.StatusUnauthorized},
 		{http.MethodGet, "/api/v1/families/id/map", http.StatusUnauthorized},
 		{http.MethodPost, "/api/v1/locations", http.StatusUnauthorized},
@@ -118,6 +128,22 @@ func TestLoginRateLimitStillApplies(t *testing.T) {
 		}
 		if res.StatusCode != want {
 			t.Fatalf("attempt %d returned %d, want %d", attempt, res.StatusCode, want)
+		}
+	}
+}
+
+func TestDemoCommandCenterAssetsAreServedInDevelopment(t *testing.T) {
+	s := server.NewHTTPServer("")
+	s.MountMiddlewares()
+	s.MountRoutes(nil, &env.Env{AppEnv: "development", DemoMode: true})
+	for _, path := range []string{"/demo/command-center", "/demo/command-center.js", "/demo/command-center.css"} {
+		res, err := s.GetApp().Test(httptest.NewRequest(http.MethodGet, path, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK || res.Header.Get("Content-Security-Policy") == "" {
+			t.Fatalf("unexpected status or headers for %s: %d %v", path, res.StatusCode, res.Header)
 		}
 	}
 }
