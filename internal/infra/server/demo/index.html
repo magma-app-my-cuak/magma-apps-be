@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CUAK Command Center</title>
+  <link rel="stylesheet" href="/demo/command-center.css">
+  <script src="/demo/command-center.js" defer></script>
+</head>
+<body>
+<header>
+  <div><p>Find My CUAK · Demo</p><h1>Command Center</h1></div>
+  <button id="logout" hidden>Keluar</button>
+</header>
+<main>
+  <p id="notice" role="status"></p>
+  <form id="login" hidden>
+    <h2>Masuk sebagai operator</h2>
+    <label>Nama pengguna <input name="username" autocomplete="username" required></label>
+    <label>Kata sandi <input name="password" type="password" autocomplete="current-password" required></label>
+    <button>Masuk</button>
+  </form>
+  <div id="dashboard" hidden>
+    <form id="filters">
+      <label>Kecamatan <select name="district_id" id="district"></select></label>
+      <details>
+        <summary>Filter radius</summary>
+        <div class="radius">
+          <label>Lintang <input name="center_lat" inputmode="decimal"></label>
+          <label>Bujur <input name="center_lng" inputmode="decimal"></label>
+          <label>Radius (m) <input name="radius_m" type="number" min="1" max="100000"></label>
+        </div>
+      </details>
+      <button>Terapkan</button>
+      <button type="button" id="refresh">Muat ulang</button>
+    </form>
+    <section id="kpi" aria-label="Ringkasan monitoring"></section>
+    <div class="columns">
+      <section class="panel">
+        <div class="panel-heading">
+          <h2>Peta monitoring</h2>
+          <label>Zoom <select id="zoom"><option>11</option><option selected>12</option><option>13</option><option>14</option></select></label>
+        </div>
+        <canvas id="map" width="768" height="460" aria-label="Batas wilayah, lokasi anggota, dan marker MAGMA">Gunakan daftar keluarga untuk melihat status anggota.</canvas>
+        <p class="legend">Hijau · Aman &nbsp; Merah · SOS &nbsp; Abu-abu · Belum terkonfirmasi &nbsp; Jingga · MAGMA</p>
+        <details>
+          <summary>Basemap CARTO</summary>
+          <form id="tiles"><label>API key browser <input name="key" type="password" autocomplete="off"></label><button>Terapkan</button></form>
+          <p id="tile-status" role="status"></p>
+        </details>
+        <p class="attribution">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a></p>
+      </section>
+      <section class="panel">
+        <h2>Keluarga</h2>
+        <ul id="families"></ul>
+        <button id="next" hidden>Halaman berikutnya</button>
+        <section id="detail" aria-live="polite"></section>
+      </section>
+    </div>
+    <section class="panel broadcast">
+      <h2>Broadcast SMS simulasi</h2>
+      <form id="broadcast-preview">
+        <label>Kategori
+          <select name="category">
+            <option value="check_in_request">Permintaan check-in</option>
+            <option value="hazard_information">Informasi bahaya</option>
+            <option value="evacuation_instruction">Instruksi evakuasi</option>
+            <option value="shelter_update">Perubahan posko</option>
+          </select>
+        </label>
+        <label class="broadcast-message">Isi pesan
+          <textarea name="message" maxlength="480" rows="2" required></textarea>
+        </label>
+        <button id="broadcast-preview-button">Preview penerima</button>
+      </form>
+      <p id="broadcast-status" role="status"></p>
+      <div id="broadcast-review" hidden>
+        <h3>Review SMS simulasi</h3>
+        <p id="broadcast-review-summary"></p>
+        <p id="broadcast-review-message"></p>
+        <p id="broadcast-review-numbers"></p>
+        <ul id="broadcast-exclusions"></ul>
+        <button type="button" id="broadcast-confirm">Konfirmasi simulasi</button>
+      </div>
+      <div id="broadcast-result" hidden>
+        <h3>Hasil simulasi</h3>
+        <p id="broadcast-batch-status" role="status"></p>
+        <ul id="broadcast-recipients"></ul>
+        <button type="button" id="broadcast-refresh" hidden>Periksa hasil lagi</button>
+      </div>
+    </section>
+    <section class="panel"><h2>Sumber bahaya</h2><ul id="sources"></ul></section>
+  </div>
+</main>
+</body>
+</html>
