@@ -13,6 +13,9 @@ import (
 )
 
 type Env struct {
+	BroadcastMockOutcome          string        `mapstructure:"BROADCAST_MOCK_OUTCOME"`
+	MagmaAppID                    string        `mapstructure:"MAGMA_APP_ID"`
+	MagmaSecretKey                string        `mapstructure:"MAGMA_SECRET_KEY"`
 	AppEnv                        string        `mapstructure:"APP_ENV"`
 	DBHost                        string        `mapstructure:"DB_HOST"`
 	DBPort                        int           `mapstructure:"DB_PORT"`
@@ -75,7 +78,7 @@ func load(path string) (*Env, error) {
 		"REDIS_ADDR", "REDIS_PASSWORD", "REDIS_DB", "QUEUE_DB",
 		"HTTP_ADDR", "WORKER_METRICS_ADDR", "WORKER_CONCURRENCY", "DEMO_MODE",
 		"FIREBASE_PROJECT_ID", "MOBILE_JWT_SECRET", "DEMO_MOBILE_TOKEN", "OPERATOR_WEB_ORIGIN",
-		"OPERATOR_USERNAME", "OPERATOR_PASSWORD", "OPERATOR_REGION_ID",
+		"OPERATOR_USERNAME", "OPERATOR_PASSWORD", "OPERATOR_REGION_ID", "MAGMA_APP_ID", "MAGMA_SECRET_KEY", "BROADCAST_MOCK_OUTCOME",
 	} {
 		if err := v.BindEnv(key); err != nil {
 			return nil, fmt.Errorf("bind %s: %w", key, err)
@@ -124,6 +127,9 @@ func (cfg *Env) setDefaults() {
 }
 
 func (cfg *Env) Validate() error {
+	if (cfg.MagmaAppID == "") != (cfg.MagmaSecretKey == "") {
+		return errors.New("MAGMA_APP_ID and MAGMA_SECRET_KEY must be supplied together")
+	}
 	if cfg.OperatorWebOrigin != "" {
 		origin, err := url.Parse(cfg.OperatorWebOrigin)
 		if err != nil || (origin.Scheme != "http" && origin.Scheme != "https") || origin.Hostname() == "" || strings.Contains(origin.Host, "*") ||
