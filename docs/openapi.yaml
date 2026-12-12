@@ -1,8 +1,8 @@
 openapi: 3.0.3
 info:
   title: Find My CUAK Backend
-  version: 0.2.0
-  description: Kontrak operasional dan API produk sampai Sprint 2.
+  version: 0.4.0
+  description: Kontrak operasional dan API produk sampai Sprint 4.
 paths:
   /healthz:
     get:
@@ -648,8 +648,555 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
+  /api/v1/operator/dashboard:
+    get:
+      operationId: getOperatorDashboard
+      summary: KPI pengguna unik, agregat kecamatan, cutoff GPS dan metadata MAGMA
+      security:
+      - OperatorCookie: []
+      parameters:
+      - in: query
+        name: city_id
+        schema: {type: string}
+      - in: query
+        name: district_id
+        schema: {type: string}
+      - in: query
+        name: center_lat
+        schema: {type: number}
+      - in: query
+        name: center_lng
+        schema: {type: number}
+      - in: query
+        name: radius_m
+        schema: {type: number}
+        description: Meter, isi bersama center_lat dan center_lng
+      - in: query
+        name: context_id
+        schema: {type: string}
+      responses:
+        '200':
+          description: KPI pengguna unik, agregat kecamatan, cutoff GPS dan metadata MAGMA
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, payload]
+                properties:
+                  request_id: {type: string}
+                  payload: {type: object}
+        '401':
+          description: Kredensial tidak valid
+        '403':
+          description: Wilayah di luar cakupan operator
+        '422':
+          description: Parameter filter tidak valid
+  /api/v1/operator/map:
+    get:
+      operationId: getOperatorMap
+      summary: GeoJSON anggota, batas wilayah, agregat viewport dan feed bahaya
+      security:
+      - OperatorCookie: []
+      parameters:
+      - in: query
+        name: city_id
+        schema: {type: string}
+      - in: query
+        name: district_id
+        schema: {type: string}
+      - in: query
+        name: center_lat
+        schema: {type: number}
+      - in: query
+        name: center_lng
+        schema: {type: number}
+      - in: query
+        name: radius_m
+        schema: {type: number}
+        description: Meter, isi bersama center_lat dan center_lng
+      - in: query
+        name: context_id
+        schema: {type: string}
+      - in: query
+        name: bbox
+        schema: {type: string}
+        description: west,south,east,north
+      - in: query
+        name: zoom
+        schema: {type: integer}
+        description: Marker individual mulai zoom 12
+      responses:
+        '200':
+          description: GeoJSON anggota, batas wilayah, agregat viewport dan feed bahaya
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, payload]
+                properties:
+                  request_id: {type: string}
+                  payload: {type: object}
+        '401':
+          description: Kredensial tidak valid
+        '403':
+          description: Wilayah di luar cakupan operator
+        '422':
+          description: Parameter filter tidak valid
+  /api/v1/operator/families:
+    get:
+      operationId: listOperatorFamilies
+      summary: Ringkasan keluarga terotorisasi dengan pagination
+      security:
+      - OperatorCookie: []
+      parameters:
+      - in: query
+        name: city_id
+        schema: {type: string}
+      - in: query
+        name: district_id
+        schema: {type: string}
+      - in: query
+        name: center_lat
+        schema: {type: number}
+      - in: query
+        name: center_lng
+        schema: {type: number}
+      - in: query
+        name: radius_m
+        schema: {type: number}
+        description: Meter, isi bersama center_lat dan center_lng
+      - in: query
+        name: context_id
+        schema: {type: string}
+      - in: query
+        name: cursor
+        schema: {type: string}
+        description: Cursor dari next_cursor
+      - in: query
+        name: limit
+        schema: {type: integer}
+        description: Ukuran halaman 1–100
+      responses:
+        '200':
+          description: Ringkasan keluarga terotorisasi dengan pagination
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, payload]
+                properties:
+                  request_id: {type: string}
+                  payload: {type: object}
+        '401':
+          description: Kredensial tidak valid
+        '403':
+          description: Wilayah di luar cakupan operator
+        '422':
+          description: Parameter filter tidak valid
+  /api/v1/operator/families/{id}:
+    get:
+      operationId: getOperatorFamily
+      summary: Detail anggota yang masuk filter dan cakupan operator
+      security:
+      - OperatorCookie: []
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema: {type: string, format: uuid}
+      - in: query
+        name: city_id
+        schema: {type: string}
+      - in: query
+        name: district_id
+        schema: {type: string}
+      - in: query
+        name: center_lat
+        schema: {type: number}
+      - in: query
+        name: center_lng
+        schema: {type: number}
+      - in: query
+        name: radius_m
+        schema: {type: number}
+        description: Meter, isi bersama center_lat dan center_lng
+      - in: query
+        name: context_id
+        schema: {type: string}
+      responses:
+        '200':
+          description: Detail anggota yang masuk filter dan cakupan operator
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, payload]
+                properties:
+                  request_id: {type: string}
+                  payload: {type: object}
+        '401':
+          description: Kredensial tidak valid
+        '403':
+          description: Wilayah di luar cakupan operator
+        '422':
+          description: Parameter filter tidak valid
+        '404':
+          description: Keluarga tidak tersedia dalam filter dan cakupan operator
+  /api/v1/operator/hazard-layers:
+    get:
+      operationId: getOperatorHazardLayers
+      summary: Feed bahaya, marker dan status WMS
+      security:
+      - OperatorCookie: []
+      responses:
+        '200':
+          description: Feed bahaya, marker dan status WMS
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, payload]
+                properties:
+                  request_id: {type: string}
+                  payload: {type: object}
+        '401':
+          description: Kredensial tidak valid
+  /api/v1/hazards/volcanoes:
+    get:
+      operationId: getVolcanoes
+      summary: Snapshot MAGMA dan status sumber
+      security:
+      - MobileBearer: []
+      responses:
+        '200':
+          description: Snapshot MAGMA dan status sumber
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, payload]
+                properties:
+                  request_id: {type: string}
+                  payload: {type: object}
+        '401':
+          description: Kredensial tidak valid
+  /api/v1/hazards/earthquakes:
+    get:
+      operationId: getEarthquakes
+      summary: Snapshot MAGMA dan status sumber
+      security:
+      - MobileBearer: []
+      responses:
+        '200':
+          description: Snapshot MAGMA dan status sumber
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, payload]
+                properties:
+                  request_id: {type: string}
+                  payload: {type: object}
+        '401':
+          description: Kredensial tidak valid
+  /api/v1/hazards/ground-movements:
+    get:
+      operationId: getGroundMovements
+      summary: Snapshot MAGMA dan status sumber
+      security:
+      - MobileBearer: []
+      responses:
+        '200':
+          description: Snapshot MAGMA dan status sumber
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_id, payload]
+                properties:
+                  request_id: {type: string}
+                  payload: {type: object}
+        '401':
+          description: Kredensial tidak valid
+  /api/v1/operator/broadcasts/preview:
+    post:
+      operationId: createBroadcastPreview
+      summary: Preview penerima SMS simulasi
+      security:
+      - OperatorCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastPreviewRequest'
+      responses:
+        '201':
+          description: Preview penerima SMS simulasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/BroadcastPreview'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: Permintaan tidak dapat dibaca
+        '401':
+          description: Sesi operator tidak valid
+        '403':
+          description: Origin atau cakupan ditolak
+        '422':
+          description: Nilai input tidak valid
+        '503':
+          description: Konfigurasi simulasi belum tersedia
+  /api/v1/operator/broadcasts:
+    post:
+      operationId: confirmBroadcast
+      summary: Konfirmasi batch SMS simulasi
+      security:
+      - OperatorCookie: []
+      parameters:
+      - {"in": "header", "name": "Idempotency-Key", "required": true, "schema": {"type": "string", "minLength": 1, "maxLength": 128}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BroadcastConfirmRequest'
+      responses:
+        '202':
+          description: Konfirmasi batch SMS simulasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/BroadcastBatch'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: Permintaan tidak dapat dibaca
+        '401':
+          description: Sesi operator tidak valid
+        '403':
+          description: Origin atau cakupan ditolak
+        '404':
+          description: Resource tidak tersedia untuk operator ini
+        '409':
+          description: Preview kedaluwarsa, penerima berubah, atau Idempotency-Key konflik
+        '422':
+          description: Nilai input tidak valid
+        '503':
+          description: Konfigurasi simulasi belum tersedia
+  /api/v1/operator/broadcasts/{id}:
+    get:
+      operationId: getBroadcastBatch
+      summary: Status batch SMS simulasi
+      security:
+      - OperatorCookie: []
+      parameters:
+      - {"in": "path", "name": "id", "required": true, "schema": {"type": "string", "format": "uuid"}}
+      responses:
+        '200':
+          description: Status batch SMS simulasi
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/BroadcastBatch'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: Permintaan tidak dapat dibaca
+        '401':
+          description: Sesi operator tidak valid
+        '404':
+          description: Resource tidak tersedia untuk operator ini
 components:
   schemas:
+    BroadcastFilter:
+      type: object
+      properties:
+        city_id:
+          type: string
+        district_id:
+          type: string
+        center_lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        center_lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        radius_m:
+          type: number
+          minimum: 1
+          maximum: 100000
+        context_id:
+          type: string
+    BroadcastPreviewRequest:
+      type: object
+      properties:
+        filter:
+          $ref: '#/components/schemas/BroadcastFilter'
+        category:
+          type: string
+          enum:
+          - hazard_information
+          - check_in_request
+          - evacuation_instruction
+          - shelter_update
+        message:
+          type: string
+          minLength: 1
+          maxLength: 480
+      required:
+      - category
+      - message
+    BroadcastConfirmRequest:
+      type: object
+      properties:
+        preview_id:
+          type: string
+          format: uuid
+      required:
+      - preview_id
+    BroadcastPreview:
+      type: object
+      properties:
+        preview_id:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum:
+          - simulation
+        expires_at:
+          type: string
+          format: date-time
+        category:
+          type: string
+          enum:
+          - hazard_information
+          - check_in_request
+          - evacuation_instruction
+          - shelter_update
+        message:
+          type: string
+        candidates:
+          type: integer
+          minimum: 0
+        fresh_users:
+          type: integer
+          minimum: 0
+        eligible_users:
+          type: integer
+          minimum: 0
+        unique_numbers:
+          type: integer
+          minimum: 0
+        masked_numbers:
+          type: array
+          items:
+            type: string
+        exclusions:
+          type: object
+          additionalProperties:
+            type: integer
+            minimum: 0
+        encoding:
+          type: string
+          enum:
+          - GSM-7
+          - UCS-2
+        segments_per_sms:
+          type: integer
+          minimum: 0
+      required:
+      - preview_id
+      - mode
+      - expires_at
+      - category
+      - message
+      - candidates
+      - fresh_users
+      - eligible_users
+      - unique_numbers
+      - masked_numbers
+      - exclusions
+      - encoding
+      - segments_per_sms
+    BroadcastBatch:
+      type: object
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        preview_id:
+          type: string
+          format: uuid
+        mode:
+          type: string
+          enum:
+          - simulation
+        status:
+          type: string
+          enum:
+          - queued
+          - completed
+          - partial
+          - failed
+          - unknown
+          - cancelled
+        created_at:
+          type: string
+          format: date-time
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+        recipients:
+          type: array
+          items:
+            type: object
+            properties:
+              masked_phone:
+                type: string
+              status:
+                type: string
+                enum:
+                - queued
+                - simulated
+                - failed
+                - unknown
+                - cancelled
+            required:
+            - masked_phone
+            - status
+      required:
+      - batch_id
+      - preview_id
+      - mode
+      - status
+      - created_at
+      - finished_at
+      - recipients
     HealthResponse:
       type: object
       required:
