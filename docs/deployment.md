@@ -26,8 +26,10 @@ sama. Publish dan deploy melewati commit yang sudah tertinggal dari `main`.
    sebagai `COMPOSE_PROJECT_NAME` di `config/.env`.
 
 Workflow mengirim konfigurasi Compose dari revisi yang diterbitkan lewat SSH.
-VPS memakai `config/.env` miliknya dan menjalankan urutan pull image, menunggu
-PostGIS dan Redis, migrasi, lalu update app dan worker dengan health check.
+VPS menulis konfigurasi release di direktori sementara `config/deploy-release.*`
+di dalam folder proyek. Pastikan user SSH dapat menulis di folder `config/`.
+Deploy memakai `config/.env` milik VPS untuk pull image, menunggu PostGIS dan
+Redis, menjalankan migrasi, lalu update app dan worker dengan health check.
 Provisioning operator dan seed mengikuti panduan demo jika database masih baru.
 
 ## Ambil key dan isi GitHub Secrets
@@ -68,12 +70,18 @@ key dari laptop:
 ssh -i "$HOME/.ssh/cuak-deploy" -p 22 ubuntu@IP_VPS
 ```
 
-Ambil fingerprint dari konsol VPS atau sesi SSH tepercaya. Simpan bagian
-`SHA256:...` sebagai `SSH_FINGERPRINT`.
+Ambil fingerprint host key yang dipilih client deploy dari konsol VPS atau
+sesi SSH tepercaya. Driver SSH pada workflow memprioritaskan ECDSA sebelum
+Ed25519 jika server menawarkan keduanya. Untuk VPS Ubuntu dengan host key
+ECDSA aktif, simpan bagian `SHA256:...` dari perintah ini:
 
 ```bash
-sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256
+ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub -E sha256
 ```
+
+Kalau VPS hanya menawarkan Ed25519, gunakan
+`/etc/ssh/ssh_host_ed25519_key.pub`. Pastikan host key itu milik server SSH
+yang melayani kombinasi `SSH_HOST` dan `SSH_PORT`.
 
 `GITHUB_TOKEN` dibuat otomatis oleh GitHub Actions. Workflow memakainya dengan
 izin `packages: write` saat publish dan `packages: read` saat VPS menarik image.

@@ -17,12 +17,16 @@ if [ ! -f "$env_file" ]; then
     exit 1
 fi
 
-release_dir=$(mktemp -d)
+release_dir=$(mktemp -d "$deploy_path/config/deploy-release.XXXXXX")
 mkdir "$release_dir/docker"
 trap 'rm -f "$release_dir/compose.yaml" "$release_dir/compose.deploy.yaml" "$release_dir/docker/config.json"; rmdir "$release_dir/docker" "$release_dir"' EXIT
 
 printf '%s' "$CUAK_COMPOSE_BASE" | base64 -d > "$release_dir/compose.yaml"
 printf '%s' "$CUAK_COMPOSE_RELEASE" | base64 -d > "$release_dir/compose.deploy.yaml"
+if [ ! -s "$release_dir/compose.yaml" ] || [ ! -s "$release_dir/compose.deploy.yaml" ]; then
+    printf 'The deployment Compose configuration is empty.\n' >&2
+    exit 1
+fi
 
 registry_config="$release_dir/docker"
 export CUAK_APP_IMAGE CUAK_WORKER_IMAGE

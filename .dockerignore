@@ -2,6 +2,7 @@
 .idea
 .env
 config/.env*
+config/deploy-release.*
 bin
 *.exe
 *.zip
