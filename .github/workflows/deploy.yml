@@ -1,0 +1,159 @@
+name: CI/CD Find My CUAK
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cuak-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Go tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Run tests
+        run: go test -v -cover ./...
+
+  build-and-push:
+    name: Build and publish images
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      app_image: ${{ steps.release.outputs.app }}@${{ steps.app.outputs.digest }}
+      worker_image: ${{ steps.release.outputs.worker }}@${{ steps.worker.outputs.digest }}
+      current: ${{ steps.release.outputs.current }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Prepare image names
+        id: release
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "main has advanced. Skip publishing this revision."
+            exit 0
+          fi
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo "current=true"
+            echo "app=${repository}-app"
+            echo "worker=${repository}-worker"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.release.outputs.current == 'true'
+
+      - name: Log in to GHCR
+        if: steps.release.outputs.current == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish app and migrator
+        id: app
+        if: steps.release.outputs.current == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: |
+            ${{ steps.release.outputs.app }}:latest
+            ${{ steps.release.outputs.app }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Publish worker
+        id: worker
+        if: steps.release.outputs.current == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.worker
+          push: true
+          tags: |
+            ${{ steps.release.outputs.worker }}:latest
+            ${{ steps.release.outputs.worker }}:${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+  deploy:
+    name: Deploy to VPS
+    if: needs.build-and-push.outputs.current == 'true'
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Prepare Compose configuration
+        id: release
+        env:
+          SSH_FINGERPRINT: ${{ secrets.SSH_FINGERPRINT }}
+        run: |
+          if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]; then
+            echo "main has advanced. Skip deploying this revision."
+            exit 0
+          fi
+          if [ -z "$SSH_FINGERPRINT" ]; then
+            echo "Set the SSH_FINGERPRINT secret before deployment." >&2
+            exit 1
+          fi
+          {
+            echo "current=true"
+            echo "compose_base=$(base64 -w 0 compose.yaml)"
+            echo "compose_release=$(base64 -w 0 compose.deploy.yaml)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Deploy via SSH
+        if: steps.release.outputs.current == 'true'
+        uses: appleboy/ssh-action@v1
+        env:
+          CUAK_APP_IMAGE: ${{ needs.build-and-push.outputs.app_image }}
+          CUAK_WORKER_IMAGE: ${{ needs.build-and-push.outputs.worker_image }}
+          CUAK_COMPOSE_BASE: ${{ steps.release.outputs.compose_base }}
+          CUAK_COMPOSE_RELEASE: ${{ steps.release.outputs.compose_release }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          REPOSITORY_NAME: ${{ github.event.repository.name }}
+          GHCR_USERNAME: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          passphrase: ${{ secrets.SSH_PASSPHRASE }}
+          port: ${{ secrets.SSH_PORT || '22' }}
+          fingerprint: ${{ secrets.SSH_FINGERPRINT }}
+          command_timeout: 15m
+          envs: CUAK_APP_IMAGE,CUAK_WORKER_IMAGE,CUAK_COMPOSE_BASE,CUAK_COMPOSE_RELEASE,DEPLOY_PATH,REPOSITORY_NAME,GHCR_USERNAME,GHCR_TOKEN
+          script_path: scripts/deploy.sh

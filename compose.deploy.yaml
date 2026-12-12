@@ -1,0 +1,14 @@
+services:
+  migrate:
+    image: ${CUAK_APP_IMAGE:?Set CUAK_APP_IMAGE to the published app image}
+    build: !reset null
+    pull_policy: missing
+
+  app:
+    image: ${CUAK_APP_IMAGE:?Set CUAK_APP_IMAGE to the published app image}
+    pull_policy: missing
+
+  worker:
+    image: ${CUAK_WORKER_IMAGE:?Set CUAK_WORKER_IMAGE to the published worker image}
+    build: !reset null
+    pull_policy: missing
