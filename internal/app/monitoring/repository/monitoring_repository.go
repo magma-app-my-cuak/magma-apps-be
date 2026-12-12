@@ -28,7 +28,7 @@ func (r *monitoringRepository) ListScopedRegions(ctx context.Context, operatorID
 func (r *monitoringRepository) ListVisibleMembers(ctx context.Context, operatorID uuid.UUID, filter dto.MonitoringFilter, asOf time.Time) ([]entity.MonitoringRow, error) {
 	rows := []entity.MonitoringRow{}
 	err := r.dbGetter(ctx).SelectContext(ctx, &rows, `WITH selected AS (
-  SELECT l.user_id, l.point, l.recorded_at, district.id AS district_id
+  SELECT l.user_id, l.point, l.recorded_at, c.allow_sms, district.id AS district_id
   FROM member_last_location l
   JOIN user_consents c ON c.user_id = l.user_id AND c.allow_monitoring
   JOIN LATERAL (
@@ -47,14 +47,14 @@ func (r *monitoringRepository) ListVisibleMembers(ctx context.Context, operatorI
    ST_SetSRID(ST_MakePoint($6::double precision, $5::double precision), 4326)::geography, $7))
  ), visible AS (
   SELECT u.id AS user_id, u.display_name, s.district_id, ST_Y(s.point) AS lat, ST_X(s.point) AS lng,
-   s.recorded_at, m.family_id, filter.name AS family_name,
+   s.recorded_at, s.allow_sms, u.phone_e164, m.family_id, family.name AS family_name,
    CASE WHEN emergency.active THEN 'sos' WHEN EXISTS (
     SELECT 1 FROM checkins ci WHERE ci.family_id = m.family_id AND ci.user_id = m.user_id
     AND ci.context_id IS NOT DISTINCT FROM NULLIF($9, '') AND ci.created_at <= $8::timestamptz
     AND ci.created_at > $8::timestamptz - interval '6 hours'
    ) THEN 'safe' ELSE 'unconfirmed' END AS safety_status
   FROM selected s JOIN users u ON u.id = s.user_id
-  JOIN family_members m ON m.user_id = u.id JOIN families f ON filter.id = m.family_id
+  JOIN family_members m ON m.user_id = u.id JOIN families family ON family.id = m.family_id
   CROSS JOIN LATERAL (SELECT EXISTS (
    SELECT 1 FROM sos_events e WHERE e.family_id = m.family_id AND e.user_id = m.user_id
    AND e.resolved_at IS NULL AND e.created_at <= $8::timestamptz
@@ -62,7 +62,7 @@ func (r *monitoringRepository) ListVisibleMembers(ctx context.Context, operatorI
   WHERE m.sharing_mode = 'always' OR (m.sharing_mode = 'emergency_only' AND emergency.active)
  )
  SELECT v.user_id, v.display_name, v.district_id, v.lat, v.lng, v.recorded_at,
-  v.family_id, v.family_name, v.safety_status, count(*) OVER (PARTITION BY v.family_id) = (
+  v.family_id, v.family_name, v.safety_status, v.allow_sms, v.phone_e164, count(*) OVER (PARTITION BY v.family_id) = (
   SELECT count(*) FROM family_members m WHERE m.family_id = v.family_id
  ) AS complete FROM visible v ORDER BY v.family_id, v.user_id`,
 		operatorID, r.demo, filter.CityID, filter.DistrictID, filter.CenterLat, filter.CenterLng, filter.RadiusM, asOf, filter.ContextID)

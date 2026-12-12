@@ -25,6 +25,8 @@ type MonitoringMember struct {
 	Safety     string    `json:"safety_status"`
 	Freshness  string    `json:"location_freshness"`
 	Exposure   string    `json:"hazard_exposure"`
+	Phone      *string   `json:"-"`
+	AllowSMS   bool      `json:"-"`
 }
 
 type MonitoringCounts struct {

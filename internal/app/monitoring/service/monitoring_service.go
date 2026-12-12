@@ -67,7 +67,7 @@ func (s *monitoringService) GetMonitoringSnapshot(ctx context.Context, operatorI
 		member := dto.MonitoringMember{
 			ID: r.UserID, Name: r.Name, DistrictID: r.DistrictID,
 			Lat: r.Lat, Lng: r.Lng, RecordedAt: r.RecordedAt, Safety: r.Safety,
-			Freshness: "fresh", Exposure: "unknown",
+			Freshness: "fresh", Exposure: "unknown", Phone: r.Phone, AllowSMS: r.AllowSMS,
 		}
 		if member.RecordedAt.Before(snapshot.Cutoff) {
 			member.Freshness = "stale"

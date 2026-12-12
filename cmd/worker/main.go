@@ -14,13 +14,22 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/rs/zerolog/log"
 
+	"github.com/magma-apps/magma-apps-be/domain/contracts"
+	broadcastRepo "github.com/magma-apps/magma-apps-be/internal/app/broadcast/repository"
+	broadcastSvc "github.com/magma-apps/magma-apps-be/internal/app/broadcast/service"
+	hazardRepo "github.com/magma-apps/magma-apps-be/internal/app/hazard/repository"
+	hazardSvc "github.com/magma-apps/magma-apps-be/internal/app/hazard/service"
 	locationRepo "github.com/magma-apps/magma-apps-be/internal/app/location/repository"
 	locationSvc "github.com/magma-apps/magma-apps-be/internal/app/location/service"
+	monitoringRepo "github.com/magma-apps/magma-apps-be/internal/app/monitoring/repository"
+	monitoringSvc "github.com/magma-apps/magma-apps-be/internal/app/monitoring/service"
 	"github.com/magma-apps/magma-apps-be/internal/infra/database"
 	"github.com/magma-apps/magma-apps-be/internal/infra/env"
 	"github.com/magma-apps/magma-apps-be/internal/infra/redis"
 	"github.com/magma-apps/magma-apps-be/internal/queue"
 	"github.com/magma-apps/magma-apps-be/internal/scheduler"
+	"github.com/magma-apps/magma-apps-be/pkg/magma"
+	"github.com/magma-apps/magma-apps-be/pkg/sms"
 )
 
 func main() {
@@ -51,8 +60,24 @@ func run(ctx context.Context) error {
 	}
 	registry := prometheus.NewRegistry()
 	registry.MustRegister(prometheus.NewGoCollector())
-	locationJobService := locationSvc.NewLocationJobService(locationRepo.NewLocationRepository(database.NewDBGetter(db)))
-	worker, err := queue.NewWorker(clients.Queue, cfg.WorkerConcurrency, scheduler.NewJobs(db, clients.Cache, locationJobService), registry)
+	dbGetter := database.NewDBGetter(db)
+	locationJobService := locationSvc.NewLocationJobService(locationRepo.NewLocationRepository(dbGetter))
+	var hazardJobService contracts.HazardJobService
+	if cfg.MagmaAppID != "" {
+		client := magma.NewClient(magma.BaseURL, cfg.MagmaAppID, cfg.MagmaSecretKey)
+		hazardJobService = hazardSvc.NewHazardJobService(hazardRepo.NewHazardRepository(dbGetter), client)
+	}
+	simulator, err := sms.NewSimulator(cfg.BroadcastMockOutcome)
+	if err != nil {
+		return err
+	}
+	demoMode := cfg.DemoMode && cfg.AppEnv == "development"
+	hazardService := hazardSvc.NewHazardService(hazardRepo.NewHazardRepository(dbGetter), demoMode)
+	monitoringService := monitoringSvc.NewMonitoringService(monitoringRepo.NewMonitoringRepository(dbGetter, demoMode), hazardService)
+	broadcastJobService := broadcastSvc.NewBroadcastJobService(broadcastRepo.NewBroadcastRepository(dbGetter),
+		monitoringService, queue.NewBroadcastQueue(clients.Queue), simulator, database.NewTransactor(db), cfg.MobileJWTSecret)
+	jobs := scheduler.NewJobs(db, clients.Cache, locationJobService, hazardJobService, broadcastJobService)
+	worker, err := queue.NewWorker(clients.Queue, cfg.WorkerConcurrency, jobs, registry, queue.BroadcastHandler(broadcastJobService))
 	if err != nil {
 		return err
 	}
@@ -65,6 +90,9 @@ func run(ctx context.Context) error {
 		return err
 	}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
 	mux.Handle("GET /metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
 	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	serveErrors := make(chan error, 1)

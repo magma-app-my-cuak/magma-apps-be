@@ -16,5 +16,7 @@ type MonitoringRow struct {
 	Safety     string    `db:"safety_status"`
 	FamilyID   uuid.UUID `db:"family_id"`
 	FamilyName string    `db:"family_name"`
+	Phone      *string   `db:"phone_e164"`
+	AllowSMS   bool      `db:"allow_sms"`
 	Complete   bool      `db:"complete"`
 }
