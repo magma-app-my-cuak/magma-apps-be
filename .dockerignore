@@ -5,5 +5,10 @@ config/.env*
 bin
 *.exe
 *.zip
-docs
+docs/*
+!docs/files.go
+!docs/openapi.yaml
+!docs/swagger
+!docs/swagger/index.html
+!docs/swagger/initialize.js
 references

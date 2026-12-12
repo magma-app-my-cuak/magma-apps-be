@@ -2,6 +2,18 @@
 
 Backend Go untuk aplikasi mobile dan CUAK Command Center. Sprint 1 menyediakan API Fiber, worker Asynq, PostgreSQL/PostGIS, Redis, migrasi dan seed demo.
 
+## Dokumentasi API
+
+Saat backend berjalan, buka [Swagger UI](http://localhost:8080/docs) untuk
+membaca kontrak dan mencoba endpoint. Spesifikasi mentah tersedia di
+[/openapi.yaml](http://localhost:8080/openapi.yaml). Di VPS, gunakan origin
+HTTPS backend. Swagger UI dan spesifikasi disertakan di binary aplikasi.
+
+Untuk endpoint operator, jalankan login operator di Swagger UI. Browser
+menyimpan cookie sesi dan mengirimkannya pada request operator berikutnya.
+Untuk endpoint mobile, ambil access token dari login mobile lalu masukkan ke
+otorisasi `MobileBearer`.
+
 ## Menjalankan Sprint 1
 
 Dari root proyek, salin `config/.env.example` ke `config/.env` dengan PowerShell. Nilai contoh ditujukan untuk development lokal. Docker Compose memakai `DB_USER`, `DB_PASS`, dan `DB_NAME` untuk inisialisasi PostGIS dan koneksi aplikasi. Pada volume yang sudah terinisialisasi, gunakan kredensial yang sesuai dengan database tersebut.

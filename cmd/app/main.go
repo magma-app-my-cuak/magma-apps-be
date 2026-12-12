@@ -41,6 +41,7 @@ func run(ctx context.Context) error {
 	httpServer := server.NewHTTPServer(cfg.OperatorWebOrigin)
 	httpServer.MountMiddlewares()
 	httpServer.MountOperationalRoutes(db)
+	httpServer.MountDocumentationRoutes()
 	httpServer.MountRoutes(db, cfg)
 	return httpServer.GetApp().Listen(cfg.HTTPAddr, fiber.ListenConfig{
 		GracefulContext: ctx, ShutdownTimeout: 15 * time.Second, DisableStartupMessage: true,

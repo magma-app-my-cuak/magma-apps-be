@@ -2,7 +2,12 @@ openapi: 3.0.3
 info:
   title: Find My CUAK Backend
   version: 0.4.0
-  description: Kontrak operasional dan API produk sampai Sprint 4.
+  description: |
+    Kontrak API Find My CUAK. Untuk endpoint operator, jalankan login operator
+    dari Swagger UI agar browser menyimpan cookie sesi. Untuk endpoint mobile,
+    ambil access token dari login mobile dan masukkan ke MobileBearer melalui Authorize.
+servers:
+- url: /
 paths:
   /healthz:
     get:
