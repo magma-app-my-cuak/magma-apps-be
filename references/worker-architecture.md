@@ -1,7 +1,4 @@
 # Arsitektur Worker Go
-
-Gunakan `simaba-2026-be` sebagai referensi worker Asynq. Pertahankan pola RescueByte untuk fitur HTTP, repository, DTO, dan transaksi. Terapkan konfigurasi berdasarkan kebutuhan proyek dan beban yang diukur.
-
 ## Struktur dan alur aktual SIMABA
 
 | File rujukan | Tanggung jawab |
