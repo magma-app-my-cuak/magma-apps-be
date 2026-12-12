@@ -14,6 +14,11 @@ menyimpan cookie sesi dan mengirimkannya pada request operator berikutnya.
 Untuk endpoint mobile, ambil access token dari login mobile lalu masukkan ke
 otorisasi `MobileBearer`.
 
+## CI/CD dan deploy VPS
+
+Lihat [panduan CI/CD](docs/deployment.md) untuk menyiapkan GitHub Secrets,
+akses SSH, dan deployment otomatis ke Ubuntu.
+
 ## Menjalankan Sprint 1
 
 Dari root proyek, salin `config/.env.example` ke `config/.env` dengan PowerShell. Nilai contoh ditujukan untuk development lokal. Docker Compose memakai `DB_USER`, `DB_PASS`, dan `DB_NAME` untuk inisialisasi PostGIS dan koneksi aplikasi. Pada volume yang sudah terinisialisasi, gunakan kredensial yang sesuai dengan database tersebut.

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -81,6 +82,109 @@ func (s *identityService) MobileUser(raw string) (uuid.UUID, error) {
 	return id, nil
 }
 
+func (s *identityService) GetProfile(ctx context.Context, userID uuid.UUID) (dto.UserProfile, error) {
+	if userID == uuid.Nil {
+		return dto.UserProfile{}, errx.Unauthorized
+	}
+	return s.identityRepo.GetUserProfile(ctx, userID)
+}
+
+func (s *identityService) UpdateProfile(ctx context.Context, userID uuid.UUID, req dto.UpdateProfileRequest) (dto.UserProfile, error) {
+	if userID == uuid.Nil {
+		return dto.UserProfile{}, errx.Unauthorized
+	}
+	input, err := buildProfileUpdate(req)
+	if err != nil {
+		return dto.UserProfile{}, err
+	}
+	var profile dto.UserProfile
+	if err := s.withinTransaction(ctx, func(txCtx context.Context) error {
+		updated, err := s.identityRepo.UpdateUserProfile(txCtx, userID, input)
+		if err != nil {
+			return err
+		}
+		if input.SharingMode != nil {
+			if err := s.identityRepo.SyncUserSharingMode(txCtx, userID, *input.SharingMode); err != nil {
+				return err
+			}
+		}
+		profile = updated
+		return nil
+	}); err != nil {
+		return dto.UserProfile{}, err
+	}
+	return profile, nil
+}
+
+func (s *identityService) RegisterDevice(ctx context.Context, userID uuid.UUID, req dto.RegisterDeviceRequest) (dto.DeviceRegistration, error) {
+	if userID == uuid.Nil {
+		return dto.DeviceRegistration{}, errx.Unauthorized
+	}
+	token := strings.TrimSpace(req.Token)
+	if token == "" || !validUTF8NoNul(token) || utf8.RuneCountInString(token) > 4096 {
+		return dto.DeviceRegistration{}, errx.Invalid("token must be 1 to 4096 valid UTF-8 characters")
+	}
+	platform := strings.TrimSpace(req.Platform)
+	switch platform {
+	case "android", "ios", "web":
+	default:
+		return dto.DeviceRegistration{}, errx.Invalid("platform must be android, ios, or web")
+	}
+	return s.identityRepo.UpsertDeviceToken(ctx, uuid.New(), userID, token, platform)
+}
+
+func buildProfileUpdate(req dto.UpdateProfileRequest) (dto.ProfileUpdate, error) {
+	if !req.DisplayName.Set && !req.EmergencyContact.Set && !req.SharingMode.Set {
+		return dto.ProfileUpdate{}, errx.Invalid("at least one profile field must be provided")
+	}
+	var out dto.ProfileUpdate
+	if req.DisplayName.Set {
+		if req.DisplayName.Value == nil {
+			return dto.ProfileUpdate{}, errx.Invalid("display_name cannot be null")
+		}
+		name := strings.TrimSpace(*req.DisplayName.Value)
+		if !validUTF8NoNul(name) {
+			return dto.ProfileUpdate{}, errx.Invalid("display_name must be valid UTF-8 without null bytes")
+		}
+		if n := utf8.RuneCountInString(name); n < 1 || n > 100 {
+			return dto.ProfileUpdate{}, errx.Invalid("display_name must be 1 to 100 characters")
+		}
+		out.DisplayName = &name
+	}
+	if req.EmergencyContact.Set {
+		out.SetEmergencyContact = true
+		if req.EmergencyContact.Value != nil {
+			contact := strings.TrimSpace(*req.EmergencyContact.Value)
+			if contact != "" {
+				if !validUTF8NoNul(contact) {
+					return dto.ProfileUpdate{}, errx.Invalid("emergency_contact must be valid UTF-8 without null bytes")
+				}
+				if utf8.RuneCountInString(contact) > 140 {
+					return dto.ProfileUpdate{}, errx.Invalid("emergency_contact must be at most 140 characters")
+				}
+				out.EmergencyContact = &contact
+			}
+		}
+	}
+	if req.SharingMode.Set {
+		if req.SharingMode.Value == nil {
+			return dto.ProfileUpdate{}, errx.Invalid("sharing_mode cannot be null")
+		}
+		mode := strings.TrimSpace(*req.SharingMode.Value)
+		switch mode {
+		case "always", "emergency_only", "paused":
+			out.SharingMode = &mode
+		default:
+			return dto.ProfileUpdate{}, errx.Invalid("sharing_mode must be always, emergency_only, or paused")
+		}
+	}
+	return out, nil
+}
+
+func validUTF8NoNul(value string) bool {
+	return utf8.ValidString(value) && !strings.ContainsRune(value, '\x00')
+}
+
 func (s *identityService) LoginOperator(ctx context.Context, req dto.OperatorLoginRequest) (string, time.Time, error) {
 	username := strings.TrimSpace(req.Username)
 	if username == "" || len(username) > 128 || req.Password == "" || len(req.Password) > 72 {
@@ -130,7 +234,11 @@ func (s *identityService) ListOperatorRegions(ctx context.Context, operatorID uu
 		return nil, errx.Forbidden
 	}
 	for index := range regions {
-		regions[index].Boundary = json.RawMessage(regions[index].BoundaryJSON)
+		if strings.TrimSpace(regions[index].BoundaryJSON) != "" {
+			regions[index].Boundary = json.RawMessage(regions[index].BoundaryJSON)
+		} else {
+			regions[index].Boundary = nil
+		}
 	}
 	return regions, nil
 }
@@ -148,7 +256,7 @@ func (s *identityService) ProvisionOperator(ctx context.Context, username, passw
 	if err != nil {
 		return err
 	}
-	return s.transactor.WithinTransaction(ctx, func(txCtx context.Context) error {
+	return s.withinTransaction(ctx, func(txCtx context.Context) error {
 		operatorID, err := s.identityRepo.UpsertOperator(txCtx, uuid.New(), username, string(hash))
 		if err != nil {
 			return err
@@ -158,4 +266,11 @@ func (s *identityService) ProvisionOperator(ctx context.Context, username, passw
 		}
 		return s.identityRepo.RevokeOperatorSessions(txCtx, operatorID)
 	})
+}
+
+func (s *identityService) withinTransaction(ctx context.Context, fn func(context.Context) error) error {
+	if s.transactor == nil {
+		return errx.Unavailable
+	}
+	return s.transactor.WithinTransaction(ctx, fn)
 }

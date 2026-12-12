@@ -39,6 +39,8 @@ type Env struct {
 	WorkerConcurrency             int           `mapstructure:"WORKER_CONCURRENCY"`
 	DemoMode                      bool          `mapstructure:"DEMO_MODE"`
 	FirebaseProjectID             string        `mapstructure:"FIREBASE_PROJECT_ID"`
+	FCMServiceAccountPath         string        `mapstructure:"FCM_SERVICE_ACCOUNT_PATH"`
+	FCMServiceAccountJSON         string        `mapstructure:"FCM_SERVICE_ACCOUNT_JSON"`
 	MobileJWTSecret               string        `mapstructure:"MOBILE_JWT_SECRET"`
 	DemoMobileToken               string        `mapstructure:"DEMO_MOBILE_TOKEN"`
 	OperatorWebOrigin             string        `mapstructure:"OPERATOR_WEB_ORIGIN"`
@@ -77,7 +79,8 @@ func load(path string) (*Env, error) {
 		"WORKER_DB_MAX_CONNECTION", "WORKER_DB_MAX_IDLE_CONNECTION", "WORKER_DB_MAX_IDLE_TIME_CONNECTION",
 		"REDIS_ADDR", "REDIS_PASSWORD", "REDIS_DB", "QUEUE_DB",
 		"HTTP_ADDR", "WORKER_METRICS_ADDR", "WORKER_CONCURRENCY", "DEMO_MODE",
-		"FIREBASE_PROJECT_ID", "MOBILE_JWT_SECRET", "DEMO_MOBILE_TOKEN", "OPERATOR_WEB_ORIGIN",
+		"FIREBASE_PROJECT_ID", "FCM_SERVICE_ACCOUNT_PATH", "FCM_SERVICE_ACCOUNT_JSON",
+		"MOBILE_JWT_SECRET", "DEMO_MOBILE_TOKEN", "OPERATOR_WEB_ORIGIN",
 		"OPERATOR_USERNAME", "OPERATOR_PASSWORD", "OPERATOR_REGION_ID", "MAGMA_APP_ID", "MAGMA_SECRET_KEY", "BROADCAST_MOCK_OUTCOME",
 	} {
 		if err := v.BindEnv(key); err != nil {

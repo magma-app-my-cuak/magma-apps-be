@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Find My CUAK Backend
-  version: 0.4.0
+  version: 0.5.0
   description: |
     Kontrak API Find My CUAK. Untuk endpoint operator, jalankan login operator
     dari Swagger UI agar browser menyimpan cookie sesi. Untuk endpoint mobile,
@@ -298,6 +298,128 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/APIError'
+  /api/v1/me:
+    get:
+      operationId: getMyProfile
+      summary: Profil pengguna mobile saat ini
+      security:
+      - MobileBearer: []
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/UserProfile'
+                required:
+                - request_id
+                - payload
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '404':
+          description: Pengguna tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+    patch:
+      operationId: updateMyProfile
+      summary: Perbarui profil, kontak darurat, dan mode berbagi lokasi pengguna
+      security:
+      - MobileBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/UserProfile'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/me/devices:
+    post:
+      operationId: registerDevice
+      summary: Daftarkan atau perbarui token FCM perangkat pengguna
+      security:
+      - MobileBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterDeviceRequest'
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/DeviceRegistration'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
   /api/v1/families:
     get:
       operationId: listFamilies
@@ -328,6 +450,655 @@ paths:
                 - payload
         '401':
           description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+    post:
+      operationId: createFamily
+      summary: Buat grup keluarga baru
+      security:
+      - MobileBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFamilyRequest'
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/FamilyCreated'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/join:
+    post:
+      operationId: joinFamily
+      summary: Gabung ke grup keluarga menggunakan kode undangan
+      security:
+      - MobileBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinFamilyRequest'
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/JoinFamilyResponse'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '404':
+          description: Kode undangan tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '409':
+          description: Kode undangan kedaluwarsa atau pengguna sudah tergabung
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '429':
+          description: Terlalu banyak percobaan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}:
+    get:
+      operationId: getFamily
+      summary: Detail grup keluarga dan daftar anggota
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/FamilyDetail'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '404':
+          description: Keluarga tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}/invite/rotate:
+    post:
+      operationId: rotateFamilyInvite
+      summary: Putar ulang kode undangan grup keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/InviteCode'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Hanya koordinator keluarga yang dapat memutar kode undangan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '404':
+          description: Keluarga tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}/members/{user_id}:
+    patch:
+      operationId: updateFamilyMemberRole
+      summary: Ubah peran anggota keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRoleRequest'
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/FamilyMemberRole'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Hanya koordinator keluarga yang dapat mengubah peran
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '404':
+          description: Anggota atau keluarga tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '409':
+          description: Tidak dapat menurunkan koordinator terakhir
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+    delete:
+      operationId: removeFamilyMember
+      summary: Keluarkan anggota atau keluar dari grup keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/DeleteStatus'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Tidak memiliki izin mengeluarkan anggota
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '404':
+          description: Anggota atau keluarga tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '409':
+          description: Tidak dapat mengeluarkan koordinator terakhir
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}/places:
+    get:
+      operationId: listFamilyPlaces
+      summary: Daftar lokasi penting dan titik kumpul keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    type: object
+                    properties:
+                      places:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/FamilyPlace'
+                    required:
+                    - places
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+    post:
+      operationId: createFamilyPlace
+      summary: Tambah lokasi penting atau titik kumpul keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlaceRequest'
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/FamilyPlace'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}/places/{place_id}:
+    delete:
+      operationId: deleteFamilyPlace
+      summary: Hapus lokasi penting atau titik kumpul keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: place_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/DeleteStatus'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '404':
+          description: Lokasi tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}/pings:
+    post:
+      operationId: createFamilyPing
+      summary: Kirim ping sapaan atau permintaan kabar ke keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePingRequest'
+      responses:
+        '201':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    $ref: '#/components/schemas/FamilyPing'
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '404':
+          description: Target anggota atau keluarga tidak ditemukan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+  /api/v1/families/{id}/timeline:
+    get:
+      operationId: getFamilyTimeline
+      summary: Kronologi peristiwa keselamatan keluarga
+      security:
+      - MobileBearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 50
+      responses:
+        '200':
+          description: Berhasil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request_id:
+                    type: string
+                  payload:
+                    type: object
+                    properties:
+                      events:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/TimelineEvent'
+                    required:
+                    - events
+                required:
+                - request_id
+                - payload
+        '400':
+          description: JSON atau parameter path invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '401':
+          description: Autentikasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '403':
+          description: Origin atau cakupan akses ditolak
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+        '422':
+          description: Validasi input gagal
           content:
             application/json:
               schema:
@@ -1442,7 +2213,151 @@ components:
       required:
       - results
       - latest
+    SharingMode:
+      type: string
+      enum:
+      - always
+      - emergency_only
+      - paused
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        phone_e164:
+          type: string
+          nullable: true
+        emergency_contact:
+          type: string
+          nullable: true
+        sharing_mode:
+          $ref: '#/components/schemas/SharingMode'
+      required:
+      - id
+      - display_name
+      - sharing_mode
+    UpdateProfileRequest:
+      type: object
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        emergency_contact:
+          type: string
+          maxLength: 140
+          nullable: true
+        sharing_mode:
+          $ref: '#/components/schemas/SharingMode'
+    RegisterDeviceRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        platform:
+          type: string
+          enum:
+          - android
+          - ios
+          - web
+      required:
+      - token
+      - platform
+    DeviceRegistration:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        platform:
+          type: string
+          enum:
+          - android
+          - ios
+          - web
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - platform
+      - updated_at
     Family:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+          - coordinator
+          - member
+        invite_code:
+          type: string
+        invite_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        member_count:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - name
+      - role
+      - invite_code
+      - member_count
+    CreateFamilyRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+      - name
+    FamilyCreated:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          type: string
+          enum:
+          - coordinator
+          - member
+        invite_code:
+          type: string
+        invite_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+      required:
+      - id
+      - name
+      - role
+      - invite_code
+    JoinFamilyRequest:
+      type: object
+      properties:
+        invite_code:
+          type: string
+          minLength: 4
+          maxLength: 16
+      required:
+      - invite_code
+    JoinFamilyResponse:
       type: object
       properties:
         id:
@@ -1459,6 +2374,273 @@ components:
       - id
       - name
       - role
+    InviteCode:
+      type: object
+      properties:
+        invite_code:
+          type: string
+        invite_expires_at:
+          type: string
+          format: date-time
+      required:
+      - invite_code
+      - invite_expires_at
+    FamilyMemberSummary:
+      type: object
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        role:
+          type: string
+          enum:
+          - coordinator
+          - member
+        sharing_mode:
+          $ref: '#/components/schemas/SharingMode'
+        joined_at:
+          type: string
+          format: date-time
+      required:
+      - user_id
+      - display_name
+      - role
+      - sharing_mode
+      - joined_at
+    FamilyDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        invite_code:
+          type: string
+        invite_expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/FamilyMemberSummary'
+      required:
+      - id
+      - name
+      - invite_code
+      - members
+    UpdateMemberRoleRequest:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - coordinator
+          - member
+      required:
+      - role
+    FamilyMemberRole:
+      type: object
+      properties:
+        family_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+          - coordinator
+          - member
+      required:
+      - family_id
+      - user_id
+      - role
+    DeleteStatus:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - deleted
+      required:
+      - status
+    FamilyPlace:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        family_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+          enum:
+          - assembly_point
+          - home
+          - shelter
+          - hospital
+          - school
+          - office
+          - parents_house
+          - other
+        address:
+          type: string
+          nullable: true
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        radius_m:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+          maximum: 50000
+          default: 100
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - family_id
+      - name
+      - category
+      - lat
+      - lng
+      - radius_m
+      - created_at
+    CreatePlaceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        category:
+          type: string
+          enum:
+          - assembly_point
+          - home
+          - shelter
+          - hospital
+          - school
+          - office
+          - parents_house
+          - other
+        address:
+          type: string
+          maxLength: 255
+          nullable: true
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        radius_m:
+          type: number
+          format: double
+          exclusiveMinimum: true
+          minimum: 0
+          maximum: 50000
+          default: 100
+      required:
+      - name
+      - category
+      - lat
+      - lng
+    CreatePingRequest:
+      type: object
+      properties:
+        target_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        message:
+          type: string
+          maxLength: 140
+          nullable: true
+    FamilyPing:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        family_id:
+          type: string
+          format: uuid
+        sender_id:
+          type: string
+          format: uuid
+        target_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        message:
+          type: string
+          maxLength: 140
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - family_id
+      - sender_id
+      - created_at
+    TimelineEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - sos
+          - sos_resolved
+          - checkin
+          - ping
+          - place_added
+        actor_user_id:
+          type: string
+          format: uuid
+          nullable: true
+        actor_name:
+          type: string
+        summary:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          additionalProperties: true
+          nullable: true
+      required:
+      - id
+      - type
+      - actor_name
+      - summary
+      - created_at
     FamilyMember:
       type: object
       properties:

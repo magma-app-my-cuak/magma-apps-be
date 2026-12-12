@@ -15,7 +15,7 @@ type DatabasePinger interface {
 	PingContext(context.Context) error
 }
 
-func NewJobs(db DatabasePinger, cache redis.Cmdable, locationJobService contracts.LocationJobService, hazardJobService contracts.HazardJobService, broadcastJobService contracts.BroadcastJobService) []queue.ScheduledJob {
+func NewJobs(db DatabasePinger, cache redis.Cmdable, locationJobService contracts.LocationJobService, hazardJobService contracts.HazardJobService, broadcastJobService contracts.BroadcastJobService, notificationJobService contracts.NotificationJobService) []queue.ScheduledJob {
 	jobs := []queue.ScheduledJob{{
 		Type: queue.TypeScheduledCheckDependencies, Spec: "@every 10s", Timeout: 5 * time.Second,
 		Retention: time.Minute,
@@ -39,6 +39,12 @@ func NewJobs(db DatabasePinger, cache redis.Cmdable, locationJobService contract
 		jobs = append(jobs, queue.ScheduledJob{
 			Type: queue.TypeScheduledPublishOutbox, Spec: "@every 5s", Timeout: 15 * time.Second,
 			Retention: time.Minute, Handler: broadcastJobService.PublishOutbox,
+		})
+	}
+	if notificationJobService != nil {
+		jobs = append(jobs, queue.ScheduledJob{
+			Type: queue.TypeScheduledPublishNotifications, Spec: "@every 5s", Timeout: 15 * time.Second,
+			Retention: time.Minute, Handler: notificationJobService.PublishOutbox,
 		})
 	}
 	return jobs

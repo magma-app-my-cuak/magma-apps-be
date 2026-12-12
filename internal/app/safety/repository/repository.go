@@ -7,6 +7,8 @@ import (
 
 type safetyRepository struct{ dbGetter database.DBGetter }
 
+var _ contracts.SafetyRepository = (*safetyRepository)(nil)
+
 func NewSafetyRepository(dbGetter database.DBGetter) contracts.SafetyRepository {
 	return &safetyRepository{dbGetter: dbGetter}
 }

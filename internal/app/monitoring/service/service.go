@@ -7,6 +7,8 @@ type monitoringService struct {
 	hazardService  contracts.HazardService
 }
 
+var _ contracts.MonitoringService = (*monitoringService)(nil)
+
 func NewMonitoringService(monitoringRepo contracts.MonitoringRepository, hazardService contracts.HazardService) contracts.MonitoringService {
 	return &monitoringService{monitoringRepo: monitoringRepo, hazardService: hazardService}
 }

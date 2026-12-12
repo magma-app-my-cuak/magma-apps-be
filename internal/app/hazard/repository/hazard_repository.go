@@ -2,10 +2,13 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"time"
 
 	sq "github.com/Masterminds/squirrel"
+	"github.com/google/uuid"
 
 	"github.com/magma-apps/magma-apps-be/domain/dto"
 	"github.com/magma-apps/magma-apps-be/domain/entity"
@@ -38,6 +41,34 @@ func (r *hazardRepository) UpsertHazardSnapshot(ctx context.Context, feed string
    SET items = EXCLUDED.items, raw = EXCLUDED.raw, fetched_at = EXCLUDED.fetched_at
    WHERE EXCLUDED.fetched_at >= hazard_snapshots.fetched_at`).
 		PlaceholderFormat(sq.Dollar).ToSql()
+	if err != nil {
+		return err
+	}
+	_, err = r.dbGetter(ctx).ExecContext(ctx, query, args...)
+	return err
+}
+
+func (r *hazardRepository) GetLiveHazardSnapshot(ctx context.Context, feed string) (entity.HazardSnapshot, bool, error) {
+	var snapshot entity.HazardSnapshot
+	err := r.dbGetter(ctx).GetContext(ctx, &snapshot, `SELECT feed, data_mode, items::text AS items_json, fetched_at
+		FROM hazard_snapshots
+		WHERE feed = $1 AND data_mode = 'live'
+		FOR UPDATE`, feed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return entity.HazardSnapshot{}, false, nil
+	}
+	if err != nil {
+		return entity.HazardSnapshot{}, false, err
+	}
+	return snapshot, true, nil
+}
+
+func (r *hazardRepository) EnqueueHazardOutbox(ctx context.Context, id uuid.UUID, eventType string, payload []byte) error {
+	query, args, err := sq.Insert("notification_outbox").
+		Columns("id", "event_type", "family_id", "actor_user_id", "payload").
+		Values(id, eventType, nil, nil, sq.Expr("?::jsonb", string(payload))).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
 	if err != nil {
 		return err
 	}

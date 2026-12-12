@@ -9,6 +9,8 @@ type identityRepository struct {
 	dbGetter database.DBGetter
 }
 
+var _ contracts.IdentityRepository = (*identityRepository)(nil)
+
 func NewIdentityRepository(dbGetter database.DBGetter) contracts.IdentityRepository {
 	return &identityRepository{dbGetter: dbGetter}
 }

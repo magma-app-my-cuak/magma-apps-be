@@ -27,7 +27,31 @@ func (s *safetyService) StartSOS(ctx context.Context, userID, familyID uuid.UUID
 		return dto.SafetyEvent{}, errx.Invalid("invalid SOS coordinates")
 	}
 	return s.mutate(ctx, userID, familyID, "start_sos", key, point, func(txCtx context.Context) (dto.SafetyEvent, error) {
-		return s.safetyRepo.CreateSOS(txCtx, uuid.New(), familyID, userID, point)
+		event, isNew, err := s.safetyRepo.CreateSOS(txCtx, uuid.New(), familyID, userID, point)
+		if err != nil {
+			return event, err
+		}
+		if isNew {
+			actorCtx, err := s.safetyRepo.GetSOSActorContext(txCtx, familyID, userID)
+			if err != nil {
+				return dto.SafetyEvent{}, err
+			}
+			payloadBytes, err := json.Marshal(dto.SOSStartedOutboxPayload{
+				SOSID:       event.ID,
+				FamilyID:    familyID,
+				FamilyName:  actorCtx.FamilyName,
+				ActorUserID: userID,
+				ActorName:   actorCtx.ActorName,
+				Note:        "",
+			})
+			if err != nil {
+				return dto.SafetyEvent{}, err
+			}
+			if err := s.safetyRepo.EnqueueNotificationOutbox(txCtx, uuid.New(), "sos_started", familyID, userID, payloadBytes); err != nil {
+				return dto.SafetyEvent{}, err
+			}
+		}
+		return event, nil
 	})
 }
 
