@@ -7,6 +7,8 @@ type hazardService struct {
 	demo       bool
 }
 
+var _ contracts.HazardService = (*hazardService)(nil)
+
 func NewHazardService(hazardRepo contracts.HazardRepository, demo bool) contracts.HazardService {
 	return &hazardService{hazardRepo: hazardRepo, demo: demo}
 }

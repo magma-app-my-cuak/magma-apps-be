@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"time"
 
 	"github.com/google/uuid"
@@ -19,9 +20,13 @@ const (
 
 var demoUser = uuid.MustParse("00000000-0000-4000-8000-000000000001")
 
+type Transactor interface {
+	WithinTransaction(context.Context, func(context.Context) error) error
+}
+
 type identityService struct {
 	identityRepo contracts.IdentityRepository
-	transactor   database.Transactor
+	transactor   Transactor
 	verifier     contracts.IDTokenVerifier
 	mobileKey    []byte
 	demoKey      string
@@ -29,7 +34,17 @@ type identityService struct {
 	demoMode     bool
 }
 
+var _ contracts.IdentityService = (*identityService)(nil)
+
 func NewIdentityService(identityRepo contracts.IdentityRepository, transactor database.Transactor, verifier contracts.IDTokenVerifier, mobileKey, demoKey string, demoMode bool) contracts.IdentityService {
+	var tx Transactor
+	if transactor != (database.Transactor{}) {
+		tx = transactor
+	}
+	return NewIdentityServiceWithTransactor(identityRepo, tx, verifier, mobileKey, demoKey, demoMode)
+}
+
+func NewIdentityServiceWithTransactor(identityRepo contracts.IdentityRepository, transactor Transactor, verifier contracts.IDTokenVerifier, mobileKey, demoKey string, demoMode bool) contracts.IdentityService {
 	dummyHash, _ := bcrypt.GenerateFromPassword([]byte("unused operator account"), bcrypt.DefaultCost)
 	return &identityService{identityRepo: identityRepo, transactor: transactor, verifier: verifier, mobileKey: []byte(mobileKey), demoKey: demoKey, dummyHash: dummyHash, demoMode: demoMode}
 }

@@ -23,6 +23,38 @@ func (c *identityController) loginMobile(ctx fiber.Ctx) error {
 	return response.SendResponse(ctx, http.StatusOK, res)
 }
 
+func (c *identityController) getProfile(ctx fiber.Ctx) error {
+	res, err := c.identityService.GetProfile(ctx.Context(), middlewares.MobileUserID(ctx))
+	if err != nil {
+		return err
+	}
+	return response.SendResponse(ctx, http.StatusOK, res)
+}
+
+func (c *identityController) updateProfile(ctx fiber.Ctx) error {
+	var req dto.UpdateProfileRequest
+	if err := response.Decode(ctx, &req); err != nil {
+		return err
+	}
+	res, err := c.identityService.UpdateProfile(ctx.Context(), middlewares.MobileUserID(ctx), req)
+	if err != nil {
+		return err
+	}
+	return response.SendResponse(ctx, http.StatusOK, res)
+}
+
+func (c *identityController) registerDevice(ctx fiber.Ctx) error {
+	var req dto.RegisterDeviceRequest
+	if err := response.Decode(ctx, &req); err != nil {
+		return err
+	}
+	res, err := c.identityService.RegisterDevice(ctx.Context(), middlewares.MobileUserID(ctx), req)
+	if err != nil {
+		return err
+	}
+	return response.SendResponse(ctx, http.StatusOK, res)
+}
+
 func (c *identityController) loginOperator(ctx fiber.Ctx) error {
 	var req dto.OperatorLoginRequest
 	if err := response.Decode(ctx, &req); err != nil {

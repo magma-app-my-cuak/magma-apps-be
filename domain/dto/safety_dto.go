@@ -19,3 +19,8 @@ type SafetyEvent struct {
 	CreatedAt  time.Time  `json:"created_at" db:"created_at"`
 	ResolvedAt *time.Time `json:"resolved_at,omitempty" db:"resolved_at"`
 }
+
+type SOSActorContext struct {
+	FamilyName string `db:"family_name"`
+	ActorName  string `db:"actor_name"`
+}

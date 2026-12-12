@@ -8,6 +8,7 @@ import (
 
 	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/magma-apps/magma-apps-be/domain/dto"
 	"github.com/magma-apps/magma-apps-be/domain/errx"
@@ -25,6 +26,88 @@ func (r *identityRepository) UserExists(ctx context.Context, id uuid.UUID) (bool
 	var exists bool
 	err := r.dbGetter(ctx).GetContext(ctx, &exists, `SELECT EXISTS (SELECT 1 FROM users WHERE id = $1)`, id)
 	return exists, err
+}
+
+func (r *identityRepository) GetUserProfile(ctx context.Context, userID uuid.UUID) (dto.UserProfile, error) {
+	query, args, err := sq.Select("id", "display_name", "phone_e164", "emergency_contact", "sharing_mode").
+		From("users").
+		Where(sq.Eq{"id": userID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return dto.UserProfile{}, err
+	}
+	var profile dto.UserProfile
+	err = r.dbGetter(ctx).GetContext(ctx, &profile, query, args...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return dto.UserProfile{}, errx.NotFound
+	}
+	return profile, err
+}
+
+func (r *identityRepository) UpdateUserProfile(ctx context.Context, userID uuid.UUID, input dto.ProfileUpdate) (dto.UserProfile, error) {
+	builder := sq.Update("users").Where(sq.Eq{"id": userID}).PlaceholderFormat(sq.Dollar)
+	hasUpdates := false
+	if input.DisplayName != nil {
+		builder = builder.Set("display_name", *input.DisplayName)
+		hasUpdates = true
+	}
+	if input.SetEmergencyContact {
+		if input.EmergencyContact == nil {
+			builder = builder.Set("emergency_contact", sq.Expr("NULL"))
+		} else {
+			builder = builder.Set("emergency_contact", *input.EmergencyContact)
+		}
+		hasUpdates = true
+	}
+	if input.SharingMode != nil {
+		builder = builder.Set("sharing_mode", *input.SharingMode)
+		hasUpdates = true
+	}
+	if !hasUpdates {
+		return dto.UserProfile{}, errx.Invalid("at least one profile field must be provided")
+	}
+	query, args, err := builder.Suffix("RETURNING id, display_name, phone_e164, emergency_contact, sharing_mode").ToSql()
+	if err != nil {
+		return dto.UserProfile{}, err
+	}
+	var profile dto.UserProfile
+	err = r.dbGetter(ctx).GetContext(ctx, &profile, query, args...)
+	if errors.Is(err, sql.ErrNoRows) {
+		return dto.UserProfile{}, errx.NotFound
+	}
+	return profile, err
+}
+
+func (r *identityRepository) SyncUserSharingMode(ctx context.Context, userID uuid.UUID, sharingMode string) error {
+	query, args, err := sq.Update("family_members").
+		Set("sharing_mode", sharingMode).
+		Where(sq.Eq{"user_id": userID}).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return err
+	}
+	_, err = r.dbGetter(ctx).ExecContext(ctx, query, args...)
+	return err
+}
+
+func (r *identityRepository) UpsertDeviceToken(ctx context.Context, deviceID, userID uuid.UUID, token, platform string) (dto.DeviceRegistration, error) {
+	var reg dto.DeviceRegistration
+	err := r.dbGetter(ctx).GetContext(ctx, &reg, `INSERT INTO user_devices (id, user_id, fcm_token, platform, updated_at)
+		VALUES ($1, $2, $3, $4, now())
+		ON CONFLICT (fcm_token) DO UPDATE
+		SET user_id = EXCLUDED.user_id, platform = EXCLUDED.platform, updated_at = now()
+		RETURNING id, platform, updated_at`, deviceID, userID, token, platform)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.SQLState() == "23503" {
+		return dto.DeviceRegistration{}, errx.Unauthorized
+	}
+	if err != nil {
+		return dto.DeviceRegistration{}, err
+	}
+	reg.UpdatedAt = reg.UpdatedAt.UTC()
+	return reg, nil
 }
 
 func (r *identityRepository) OperatorCredentials(ctx context.Context, username string) (uuid.UUID, string, error) {

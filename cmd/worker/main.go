@@ -23,11 +23,14 @@ import (
 	locationSvc "github.com/magma-apps/magma-apps-be/internal/app/location/service"
 	monitoringRepo "github.com/magma-apps/magma-apps-be/internal/app/monitoring/repository"
 	monitoringSvc "github.com/magma-apps/magma-apps-be/internal/app/monitoring/service"
+	notificationRepo "github.com/magma-apps/magma-apps-be/internal/app/notification/repository"
+	notificationSvc "github.com/magma-apps/magma-apps-be/internal/app/notification/service"
 	"github.com/magma-apps/magma-apps-be/internal/infra/database"
 	"github.com/magma-apps/magma-apps-be/internal/infra/env"
 	"github.com/magma-apps/magma-apps-be/internal/infra/redis"
 	"github.com/magma-apps/magma-apps-be/internal/queue"
 	"github.com/magma-apps/magma-apps-be/internal/scheduler"
+	"github.com/magma-apps/magma-apps-be/pkg/firebase"
 	"github.com/magma-apps/magma-apps-be/pkg/magma"
 	"github.com/magma-apps/magma-apps-be/pkg/sms"
 )
@@ -61,11 +64,21 @@ func run(ctx context.Context) error {
 	registry := prometheus.NewRegistry()
 	registry.MustRegister(prometheus.NewGoCollector())
 	dbGetter := database.NewDBGetter(db)
+	transactor := database.NewTransactor(db)
+	fcmClient, err := firebase.NewFCMClient(cfg.FCMServiceAccountJSON, cfg.FCMServiceAccountPath)
+	if err != nil {
+		return err
+	}
+	notificationJobService := notificationSvc.NewNotificationJobService(
+		notificationRepo.NewNotificationRepository(dbGetter),
+		queue.NewNotificationQueue(clients.Queue),
+		fcmClient,
+	)
 	locationJobService := locationSvc.NewLocationJobService(locationRepo.NewLocationRepository(dbGetter))
 	var hazardJobService contracts.HazardJobService
 	if cfg.MagmaAppID != "" {
 		client := magma.NewClient(magma.BaseURL, cfg.MagmaAppID, cfg.MagmaSecretKey)
-		hazardJobService = hazardSvc.NewHazardJobService(hazardRepo.NewHazardRepository(dbGetter), client)
+		hazardJobService = hazardSvc.NewHazardJobServiceWithTransactor(hazardRepo.NewHazardRepository(dbGetter), client, transactor)
 	}
 	simulator, err := sms.NewSimulator(cfg.BroadcastMockOutcome)
 	if err != nil {
@@ -75,9 +88,16 @@ func run(ctx context.Context) error {
 	hazardService := hazardSvc.NewHazardService(hazardRepo.NewHazardRepository(dbGetter), demoMode)
 	monitoringService := monitoringSvc.NewMonitoringService(monitoringRepo.NewMonitoringRepository(dbGetter, demoMode), hazardService)
 	broadcastJobService := broadcastSvc.NewBroadcastJobService(broadcastRepo.NewBroadcastRepository(dbGetter),
-		monitoringService, queue.NewBroadcastQueue(clients.Queue), simulator, database.NewTransactor(db), cfg.MobileJWTSecret)
-	jobs := scheduler.NewJobs(db, clients.Cache, locationJobService, hazardJobService, broadcastJobService)
-	worker, err := queue.NewWorker(clients.Queue, cfg.WorkerConcurrency, jobs, registry, queue.BroadcastHandler(broadcastJobService))
+		monitoringService, queue.NewBroadcastQueue(clients.Queue), simulator, transactor, cfg.MobileJWTSecret)
+	jobs := scheduler.NewJobs(db, clients.Cache, locationJobService, hazardJobService, broadcastJobService, notificationJobService)
+	worker, err := queue.NewWorker(
+		clients.Queue,
+		cfg.WorkerConcurrency,
+		jobs,
+		registry,
+		queue.BroadcastHandler(broadcastJobService),
+		queue.NotificationHandler(notificationJobService),
+	)
 	if err != nil {
 		return err
 	}

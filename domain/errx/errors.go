@@ -11,6 +11,7 @@ var (
 	BroadcastUnavailable    = errors.New("broadcast simulation requires a configured signing secret")
 	BroadcastPreviewChanged = errors.New("broadcast preview expired or recipients changed; create a new preview")
 	BroadcastTaskArchived   = errors.New("broadcast queue task exhausted retries")
+	FCMTokenUnregistered    = errors.New("fcm token unregistered")
 )
 
 type Invalid string

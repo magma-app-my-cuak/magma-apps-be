@@ -7,6 +7,8 @@ import (
 
 type familyRepository struct{ dbGetter database.DBGetter }
 
+var _ contracts.FamilyRepository = (*familyRepository)(nil)
+
 func NewFamilyRepository(dbGetter database.DBGetter) contracts.FamilyRepository {
 	return &familyRepository{dbGetter: dbGetter}
 }

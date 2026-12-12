@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
 
 	"github.com/magma-apps/magma-apps-be/domain/dto"
@@ -39,13 +40,46 @@ func (r *safetyRepository) CreateCheckIn(ctx context.Context, id, familyID, user
 	return event, err
 }
 
-func (r *safetyRepository) CreateSOS(ctx context.Context, id, familyID, userID uuid.UUID, point dto.Point) (dto.SafetyEvent, error) {
-	var event dto.SafetyEvent
-	err := r.dbGetter(ctx).GetContext(ctx, &event, `INSERT INTO sos_events (id, family_id, user_id, point)
+func (r *safetyRepository) CreateSOS(ctx context.Context, id, familyID, userID uuid.UUID, point dto.Point) (dto.SafetyEvent, bool, error) {
+	var row struct {
+		dto.SafetyEvent
+		IsNew bool `db:"is_new"`
+	}
+	err := r.dbGetter(ctx).GetContext(ctx, &row, `INSERT INTO sos_events (id, family_id, user_id, point)
 		VALUES ($1,$2,$3,ST_SetSRID(ST_MakePoint($4,$5),4326))
 		ON CONFLICT (family_id, user_id) WHERE resolved_at IS NULL DO UPDATE SET resolved_at = NULL
-		RETURNING id, family_id, user_id, created_at, resolved_at`, id, familyID, userID, point.Lng, point.Lat)
-	return event, err
+		RETURNING id, family_id, user_id, created_at, resolved_at, (id = $1) AS is_new`, id, familyID, userID, point.Lng, point.Lat)
+	return row.SafetyEvent, row.IsNew, err
+}
+
+func (r *safetyRepository) GetSOSActorContext(ctx context.Context, familyID, userID uuid.UUID) (dto.SOSActorContext, error) {
+	var actorCtx dto.SOSActorContext
+	err := r.dbGetter(ctx).GetContext(ctx, &actorCtx,
+		`SELECT f.name AS family_name, u.display_name AS actor_name
+		FROM family_members m
+		JOIN families f ON f.id = m.family_id
+		JOIN users u ON u.id = m.user_id
+		WHERE m.family_id = $1 AND m.user_id = $2
+		FOR SHARE OF m`,
+		familyID, userID,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return dto.SOSActorContext{}, errx.Forbidden
+	}
+	return actorCtx, err
+}
+
+func (r *safetyRepository) EnqueueNotificationOutbox(ctx context.Context, id uuid.UUID, eventType string, familyID, actorUserID uuid.UUID, payload []byte) error {
+	query, args, err := sq.Insert("notification_outbox").
+		Columns("id", "event_type", "family_id", "actor_user_id", "payload").
+		Values(id, eventType, familyID, actorUserID, sq.Expr("?::jsonb", string(payload))).
+		PlaceholderFormat(sq.Dollar).
+		ToSql()
+	if err != nil {
+		return err
+	}
+	_, err = r.dbGetter(ctx).ExecContext(ctx, query, args...)
+	return err
 }
 
 func (r *safetyRepository) ResolveSOS(ctx context.Context, sosID uuid.UUID) (dto.SafetyEvent, error) {

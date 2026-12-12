@@ -19,8 +19,14 @@ type Middleware struct {
 	identityAuth   IdentityAuthenticator
 	operatorOrigin string
 	loginLimiter   fiber.Handler
+	joinLimiter    fiber.Handler
 }
 
 func NewMiddleware(identityAuth IdentityAuthenticator, operatorOrigin string) *Middleware {
-	return &Middleware{identityAuth: identityAuth, operatorOrigin: strings.TrimSuffix(operatorOrigin, "/"), loginLimiter: newLoginLimiter()}
+	return &Middleware{
+		identityAuth:   identityAuth,
+		operatorOrigin: strings.TrimSuffix(operatorOrigin, "/"),
+		loginLimiter:   newLoginLimiter(),
+		joinLimiter:    newJoinLimiter(),
+	}
 }

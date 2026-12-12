@@ -1,6 +1,7 @@
 package server
 
 import (
+	"github.com/gofiber/fiber/v3"
 	"github.com/jmoiron/sqlx"
 
 	"github.com/magma-apps/magma-apps-be/domain/contracts"
@@ -31,36 +32,78 @@ import (
 	"github.com/magma-apps/magma-apps-be/pkg/firebase"
 )
 
+type apiServices struct {
+	identity   contracts.IdentityService
+	family     contracts.FamilyService
+	location   contracts.LocationService
+	safety     contracts.SafetyService
+	hazard     contracts.HazardService
+	monitoring contracts.MonitoringService
+	broadcast  contracts.BroadcastService
+}
+
 func (s *httpServer) MountRoutes(db *sqlx.DB, cfg *env.Env) {
-	dbGetter := database.NewDBGetter(db)
-	transactor := database.NewTransactor(db)
-	var idTokenVerifier contracts.IDTokenVerifier
-	if cfg.FirebaseProjectID != "" {
-		idTokenVerifier = firebase.NewVerifier(cfg.FirebaseProjectID)
-	}
 	demoMode := cfg.DemoMode && cfg.AppEnv == "development"
 	if demoMode {
 		s.mountCommandCenterDemo()
 	}
+	svcs := buildAPIServices(db, cfg, demoMode)
+	mw := middlewares.NewMiddleware(svcs.identity, s.operatorOrigin)
+	registerAPIRoutes(s.app.Group("/api/v1"), svcs, mw, cfg.AppEnv != "development")
+}
+
+func buildIDTokenVerifier(projectID string) contracts.IDTokenVerifier {
+	if projectID == "" {
+		return nil
+	}
+	return firebase.NewVerifier(projectID)
+}
+
+func buildAPIServices(db *sqlx.DB, cfg *env.Env, demoMode bool) apiServices {
+	dbGetter := database.NewDBGetter(db)
+	transactor := database.NewTransactor(db)
 	var demoToken string
 	if demoMode {
 		demoToken = cfg.DemoMobileToken
 	}
-	identityService := identitySvc.NewIdentityService(identityRepo.NewIdentityRepository(dbGetter), transactor,
-		idTokenVerifier, cfg.MobileJWTSecret, demoToken, demoMode)
-	familyService := familySvc.NewFamilyService(familyRepo.NewFamilyRepository(dbGetter))
-	locationService := locationSvc.NewLocationService(locationRepo.NewLocationRepository(dbGetter), transactor)
-	safetyService := safetySvc.NewSafetyService(safetyRepo.NewSafetyRepository(dbGetter), transactor)
+
+	identityService := identitySvc.NewIdentityService(
+		identityRepo.NewIdentityRepository(dbGetter),
+		transactor,
+		buildIDTokenVerifier(cfg.FirebaseProjectID),
+		cfg.MobileJWTSecret,
+		demoToken,
+		demoMode,
+	)
 	hazardService := hazardSvc.NewHazardService(hazardRepo.NewHazardRepository(dbGetter), demoMode)
-	monitoringService := monitoringSvc.NewMonitoringService(monitoringRepo.NewMonitoringRepository(dbGetter, demoMode), hazardService)
-	broadcastService := broadcastSvc.NewBroadcastService(broadcastRepo.NewBroadcastRepository(dbGetter), monitoringService, identityService, transactor, cfg.MobileJWTSecret)
-	middleware := middlewares.NewMiddleware(identityService, s.operatorOrigin)
-	api := s.app.Group("/api/v1")
-	identityCtr.InitIdentityController(api, identityService, middleware, cfg.AppEnv != "development")
-	familyCtr.InitFamilyController(api, familyService, middleware)
-	locationCtr.InitLocationController(api, locationService, middleware)
-	safetyCtr.InitSafetyController(api, safetyService, middleware)
-	monitoringCtr.InitMonitoringController(api, monitoringService, middleware)
-	hazardCtr.InitHazardController(api, hazardService, middleware)
-	broadcastCtr.InitBroadcastController(api, broadcastService, middleware)
+	monitoringService := monitoringSvc.NewMonitoringService(
+		monitoringRepo.NewMonitoringRepository(dbGetter, demoMode),
+		hazardService,
+	)
+
+	return apiServices{
+		identity:   identityService,
+		family:     familySvc.NewFamilyServiceWithTransactor(familyRepo.NewFamilyRepository(dbGetter), transactor),
+		location:   locationSvc.NewLocationService(locationRepo.NewLocationRepository(dbGetter), transactor),
+		safety:     safetySvc.NewSafetyService(safetyRepo.NewSafetyRepository(dbGetter), transactor),
+		hazard:     hazardService,
+		monitoring: monitoringService,
+		broadcast: broadcastSvc.NewBroadcastService(
+			broadcastRepo.NewBroadcastRepository(dbGetter),
+			monitoringService,
+			identityService,
+			transactor,
+			cfg.MobileJWTSecret,
+		),
+	}
+}
+
+func registerAPIRoutes(api fiber.Router, svcs apiServices, mw *middlewares.Middleware, secureCookie bool) {
+	identityCtr.InitIdentityController(api, svcs.identity, mw, secureCookie)
+	familyCtr.InitFamilyController(api, svcs.family, mw)
+	locationCtr.InitLocationController(api, svcs.location, mw)
+	safetyCtr.InitSafetyController(api, svcs.safety, mw)
+	monitoringCtr.InitMonitoringController(api, svcs.monitoring, mw)
+	hazardCtr.InitHazardController(api, svcs.hazard, mw)
+	broadcastCtr.InitBroadcastController(api, svcs.broadcast, mw)
 }

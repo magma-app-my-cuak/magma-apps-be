@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/magma-apps/magma-apps-be/domain/dto"
 	"github.com/magma-apps/magma-apps-be/domain/entity"
 	"github.com/magma-apps/magma-apps-be/internal/app/hazard/service"
@@ -18,11 +20,16 @@ import (
 
 type snapshotStore struct {
 	snapshot entity.HazardSnapshot
+	hasLive  bool
 	saves    int
 }
 
 func (r *snapshotStore) ListHazardSnapshots(context.Context, bool) ([]entity.HazardSnapshot, error) {
 	return []entity.HazardSnapshot{r.snapshot}, nil
+}
+
+func (r *snapshotStore) GetLiveHazardSnapshot(context.Context, string) (entity.HazardSnapshot, bool, error) {
+	return r.snapshot, r.hasLive, nil
 }
 
 func (r *snapshotStore) UpsertHazardSnapshot(_ context.Context, feed string, items []dto.Hazard, _ json.RawMessage, fetchedAt time.Time) error {
@@ -31,7 +38,12 @@ func (r *snapshotStore) UpsertHazardSnapshot(_ context.Context, feed string, ite
 		return err
 	}
 	r.snapshot = entity.HazardSnapshot{Feed: feed, Mode: "live", ItemsJSON: string(encoded), FetchedAt: fetchedAt}
+	r.hasLive = true
 	r.saves++
+	return nil
+}
+
+func (r *snapshotStore) EnqueueHazardOutbox(context.Context, uuid.UUID, string, []byte) error {
 	return nil
 }
 
